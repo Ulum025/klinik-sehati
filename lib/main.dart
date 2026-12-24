@@ -38,18 +38,30 @@ class KlinikSehatiApp extends StatelessWidget {
       home: AnimatedBuilder(
         animation: controller,
         builder: (context, _) {
+          final Widget screen;
+          final String keyName;
           if (controller.isLoading) {
-            return const SplashScreen();
+            keyName = 'splash';
+            screen = const SplashScreen();
+          } else if (!controller.hasSeenOnboarding && !controller.isLoggedIn) {
+            keyName = 'onboarding';
+            screen = OnboardingScreen(controller: controller);
+          } else if (!controller.isLoggedIn) {
+            keyName = 'login';
+            screen = LoginScreen(controller: controller);
+          } else if (controller.isAdmin) {
+            keyName = 'admin';
+            screen = AdminShell(controller: controller);
+          } else {
+            keyName = 'pasien';
+            screen = PasienShell(controller: controller);
           }
-          if (!controller.hasSeenOnboarding && !controller.isLoggedIn) {
-            return OnboardingScreen(controller: controller);
-          }
-          if (!controller.isLoggedIn) {
-            return LoginScreen(controller: controller);
-          }
-          return controller.isAdmin
-              ? AdminShell(controller: controller)
-              : PasienShell(controller: controller);
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 360),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: KeyedSubtree(key: ValueKey(keyName), child: screen),
+          );
         },
       ),
     );

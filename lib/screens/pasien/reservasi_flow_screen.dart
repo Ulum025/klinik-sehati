@@ -240,11 +240,17 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                       const SizedBox(height: 5),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          value: _step / 6,
-                          minHeight: 7,
-                          backgroundColor: SehatiColors.softMint,
-                          color: SehatiColors.leafGreen,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0, end: _step / 6),
+                          duration: const Duration(milliseconds: 350),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, value, _) =>
+                              LinearProgressIndicator(
+                            value: value,
+                            minHeight: 7,
+                            backgroundColor: SehatiColors.softMint,
+                            color: SehatiColors.leafGreen,
+                          ),
                         ),
                       ),
                     ],
@@ -253,14 +259,31 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            switch (_step) {
-              1 => _buildStep1Pasien(),
-              2 => _buildStep2Poli(),
-              3 => _buildStep3Dokter(),
-              4 => _buildStep4Jadwal(),
-              5 => _buildStep5Penjamin(),
-              _ => _buildStep6Konfirmasi(),
-            },
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.04, 0),
+                    end: Offset.zero,
+                  ).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('res-step-$_step-$_patientMode'),
+                child: switch (_step) {
+                  1 => _buildStep1Pasien(),
+                  2 => _buildStep2Poli(),
+                  3 => _buildStep3Dokter(),
+                  4 => _buildStep4Jadwal(),
+                  5 => _buildStep5Penjamin(),
+                  _ => _buildStep6Konfirmasi(),
+                },
+              ),
+            ),
           ],
         ),
       ),

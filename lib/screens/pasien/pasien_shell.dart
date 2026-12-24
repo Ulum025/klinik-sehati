@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
 import '../../state/klinik_controller.dart';
+import '../../widgets/sehati_motion.dart';
 import '../../widgets/sehati_widgets.dart';
 import 'antrean_screen.dart';
 import 'pasien_home_screen.dart';
@@ -89,20 +90,9 @@ class _PasienShellState extends State<PasienShell> {
           IconButton(
             tooltip:
                 'SQLite Live · ${c.lastUpdated.hour.toString().padLeft(2, '0')}.${c.lastUpdated.minute.toString().padLeft(2, '0')}',
-            icon: Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: c.isBusy ? SehatiColors.warningFg : SehatiColors.leafGreen,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: SehatiColors.leafGreen.withValues(alpha: 0.35),
-                    blurRadius: 6,
-                    spreadRadius: 1,
-                  ),
-                ],
-              ),
+            icon: SehatiPulseDot(
+              color: c.isBusy ? SehatiColors.warningFg : SehatiColors.leafGreen,
+              size: 8,
             ),
             onPressed: () async {
               await c.refreshFromDb();
@@ -139,8 +129,33 @@ class _PasienShellState extends State<PasienShell> {
               )
             : null,
       ),
-      body: pages[_index],
-      bottomNavigationBar: NavigationBar(
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOutCubic,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.015),
+              end: Offset.zero,
+            ).animate(anim),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(key: ValueKey('pasien-tab-$_index'), child: pages[_index]),
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: SehatiColors.warmWhite,
+          boxShadow: [
+            BoxShadow(
+              color: SehatiColors.cardShadow,
+              blurRadius: 18,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => _goToTab(i),
         destinations: const [
@@ -169,6 +184,7 @@ class _PasienShellState extends State<PasienShell> {
             label: 'Profil',
           ),
         ],
+      ),
       ),
     );
   }

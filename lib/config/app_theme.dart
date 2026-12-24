@@ -8,13 +8,15 @@ class SehatiColors {
   static const Color ivory = Color(0xFFFFF8E8); // Latar utama hangat
   static const Color warmWhite = Color(0xFFFFFEFA); // Kartu, input, dialog
   static const Color leafGreen = Color(0xFF17645B); // Tombol utama & navigasi
-  static const Color leafGreenDark = Color(0xFF104B44); // Hover / pressed
+  static const Color leafGreenDark = Color(0xFF0E4942); // Gradient & pressed
+  static const Color leafGreenBright = Color(0xFF1F7F73); // Highlight modern
   static const Color softMint = Color(0xFFDDF1E9); // Pilihan aktif & sukses
   static const Color sage = Color(0xFFA8D8CC); // Aksen logo & ilustrasi
   static const Color forestInk = Color(0xFF18332F); // Judul & isi utama (12.8:1)
   static const Color slateGreen = Color(0xFF48665E); // Teks pendukung
   static const Color sageBorder = Color(0xFF768E84); // Batas input & kontrol
-  static const Color softDivider = Color(0xFFE3E0D4); // Garis pemisah halus
+  static const Color softDivider = Color(0xFFE6E1D3); // Garis pemisah halus
+  static const Color cardShadow = Color(0x1417645B); // Bayangan ambient emerald
 
   // Status semantik (selalu dipasangkan dengan ikon + teks)
   static const Color infoFg = Color(0xFF245C85);
@@ -146,11 +148,16 @@ class SehatiTheme {
       ),
       cardTheme: CardThemeData(
         color: SehatiColors.warmWhite,
-        elevation: 0,
+        elevation: 1.5,
+        shadowColor: SehatiColors.cardShadow,
+        surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusCard),
-          side: const BorderSide(color: SehatiColors.softDivider, width: 1),
+          side: BorderSide(
+            color: SehatiColors.softDivider.withValues(alpha: 0.9),
+            width: 1,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(

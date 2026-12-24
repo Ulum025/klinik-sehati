@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../models/klinik_models.dart';
 import '../../state/klinik_controller.dart';
+import '../../widgets/sehati_motion.dart';
 import '../../widgets/sehati_widgets.dart';
 
 /// P07 (Pasien) & A01 (Admin) · Masuk dengan toggle role + validasi P35.
@@ -84,9 +85,11 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: SehatiWordmark(iconSize: 38, fontSize: 20),
+                  const SehatiFadeSlide(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SehatiWordmark(iconSize: 40, fontSize: 21),
+                    ),
                   ),
                   const SizedBox(height: 22),
                   Container(
@@ -122,20 +125,29 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 22),
-                  if (isAdminMode) ...[
-                    Text('AKUN ADMIN', style: SehatiTheme.eyebrow),
-                    const SizedBox(height: 4),
-                    Text('Masuk akun Admin Klinik.',
-                        style: SehatiTheme.pageTitle),
-                  ] else ...[
-                    Text('Selamat datang kembali.',
-                        style: SehatiTheme.pageTitle),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Masuk untuk memantau reservasi dan antrean Anda.',
-                      style: SehatiTheme.caption,
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: Column(
+                      key: ValueKey(_role),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: isAdminMode
+                          ? [
+                              Text('AKUN ADMIN', style: SehatiTheme.eyebrow),
+                              const SizedBox(height: 4),
+                              Text('Masuk akun Admin Klinik.',
+                                  style: SehatiTheme.pageTitle),
+                            ]
+                          : [
+                              Text('Selamat datang kembali.',
+                                  style: SehatiTheme.pageTitle),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Masuk untuk memantau reservasi dan antrean Anda.',
+                                style: SehatiTheme.caption,
+                              ),
+                            ],
                     ),
-                  ],
+                  ),
                   const SizedBox(height: 20),
                   if (_errorText != null) ...[
                     InfoBanner(

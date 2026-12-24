@@ -5,6 +5,7 @@ import '../../config/app_theme.dart';
 import '../../models/klinik_models.dart';
 import '../../services/formatters.dart';
 import '../../state/klinik_controller.dart';
+import '../../widgets/sehati_motion.dart';
 import '../../widgets/sehati_widgets.dart';
 import 'pembayaran_screen.dart';
 import 'riwayat_screen.dart';
@@ -83,47 +84,100 @@ class PasienHomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Hero CTA card
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: SehatiColors.leafGreen,
-                  borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppConfig.clinicHours,
-                      style: SehatiTheme.eyebrow
-                          .copyWith(color: SehatiColors.sage),
+              // Hero CTA card (gradient modern + orb dekoratif halus)
+              SehatiFadeSlide(
+                delayMs: 60,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        SehatiColors.leafGreenBright,
+                        SehatiColors.leafGreen,
+                        SehatiColors.leafGreenDark,
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Lebih mudah untuk berobat.',
-                      style: SehatiTheme.sectionTitle.copyWith(
-                        color: SehatiColors.warmWhite,
-                        fontSize: 20,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: SehatiColors.leafGreen.withValues(alpha: 0.28),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
                       ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          right: -28,
+                          top: -32,
+                          child: Container(
+                            width: 132,
+                            height: 132,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: SehatiColors.sage.withValues(alpha: 0.16),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 26,
+                          bottom: -44,
+                          child: Container(
+                            width: 96,
+                            height: 96,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                AppConfig.clinicHours,
+                                style: SehatiTheme.eyebrow
+                                    .copyWith(color: SehatiColors.sage),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Lebih mudah untuk berobat.',
+                                style: SehatiTheme.sectionTitle.copyWith(
+                                  color: SehatiColors.warmWhite,
+                                  fontSize: 20,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Poli umum, anak, gigi, dan kandungan. Pilih waktu terbaik Anda tanpa datang lebih awal.',
+                                style: SehatiTheme.caption
+                                    .copyWith(color: SehatiColors.softMint),
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: SehatiColors.warmWhite,
+                                  foregroundColor: SehatiColors.leafGreen,
+                                  minimumSize: const Size(0, 46),
+                                  elevation: 0,
+                                ),
+                                onPressed: () => onStartReservasi(),
+                                icon: const Icon(
+                                    Icons.add_circle_outline_rounded),
+                                label: const Text('Buat reservasi'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Poli umum, anak, gigi, dan kandungan. Pilih waktu terbaik Anda tanpa datang lebih awal.',
-                      style: SehatiTheme.caption
-                          .copyWith(color: SehatiColors.softMint),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: SehatiColors.warmWhite,
-                        foregroundColor: SehatiColors.leafGreen,
-                        minimumSize: const Size(0, 46),
-                      ),
-                      onPressed: () => onStartReservasi(),
-                      icon: const Icon(Icons.add_circle_outline_rounded),
-                      label: const Text('Buat reservasi'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
 
@@ -357,47 +411,52 @@ class PasienHomeScreen extends StatelessWidget {
                 ),
                 itemBuilder: (context, i) {
                   final poli = poliList[i];
-                  return Card(
-                    child: InkWell(
-                      borderRadius:
-                          BorderRadius.circular(SehatiTheme.radiusCard),
-                      onTap: () => onStartReservasi(poliId: poli.poliId),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: SehatiColors.softMint,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                _iconForPoli(poli.kodeAntrian),
-                                color: SehatiColors.leafGreen,
-                                size: 20,
-                              ),
-                            ),
-                            Column(
+                  return SehatiFadeSlide(
+                    delayMs: 120 + i * 50,
+                    child: SehatiPressScale(
+                      child: Card(
+                        child: InkWell(
+                          borderRadius:
+                              BorderRadius.circular(SehatiTheme.radiusCard),
+                          onTap: () => onStartReservasi(poliId: poli.poliId),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  poli.nama,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: SehatiTheme.bodyStrong,
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: SehatiColors.softMint,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Icon(
+                                    _iconForPoli(poli.kodeAntrian),
+                                    color: SehatiColors.leafGreen,
+                                    size: 20,
+                                  ),
                                 ),
-                                Text(
-                                  'Kode ${poli.kodeAntrian}-001',
-                                  style: SehatiTheme.caption
-                                      .copyWith(fontSize: 12),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      poli.nama,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: SehatiTheme.bodyStrong,
+                                    ),
+                                    Text(
+                                      'Kode ${poli.kodeAntrian}-001',
+                                      style: SehatiTheme.caption
+                                          .copyWith(fontSize: 12),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),

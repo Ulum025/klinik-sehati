@@ -4,6 +4,7 @@ import '../../config/app_theme.dart';
 import '../../models/klinik_models.dart';
 import '../../services/formatters.dart';
 import '../../state/klinik_controller.dart';
+import '../../widgets/sehati_motion.dart';
 import '../../widgets/sehati_widgets.dart';
 import 'admin_master_screens.dart';
 import 'admin_pasien_screens.dart';
@@ -88,7 +89,7 @@ class AdminHomeScreen extends StatelessWidget {
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                mainAxisExtent: 120,
+                mainAxisExtent: 128,
                 children: [
                   MetricCard(
                     label: 'Jumlah pasien',
@@ -179,7 +180,9 @@ class AdminHomeScreen extends StatelessWidget {
 
               const SizedBox(height: 18),
               // Ringkasan Reservasi per Status
-              Card(
+              SehatiFadeSlide(
+                delayMs: 110,
+                child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -224,10 +227,13 @@ class AdminHomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              ),
 
               const SizedBox(height: 14),
               // Ringkasan Transaksi per Status (#4!)
-              Card(
+              SehatiFadeSlide(
+                delayMs: 180,
+                child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -260,6 +266,7 @@ class AdminHomeScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
               ),
 
               const SizedBox(height: 18),
@@ -433,11 +440,16 @@ class _StatusBarRow extends StatelessWidget {
         const SizedBox(height: 5),
         ClipRRect(
           borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 8,
-            backgroundColor: bg,
-            color: color,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: ratio),
+            duration: const Duration(milliseconds: 620),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 9,
+              backgroundColor: bg,
+              color: color,
+            ),
           ),
         ),
       ],

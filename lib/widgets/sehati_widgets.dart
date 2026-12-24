@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../models/klinik_models.dart';
 import '../services/formatters.dart';
+import 'sehati_motion.dart';
 
 /// Simbol hati + plester khas Klinik Sehati (node 2111:6454).
 class SehatiLogoMark extends StatelessWidget {
@@ -207,15 +208,11 @@ class LiveSyncChip extends StatelessWidget {
                 ),
               )
             else
-              Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(
-                  color: SehatiColors.leafGreen,
-                  shape: BoxShape.circle,
-                ),
+              const SehatiPulseDot(
+                color: SehatiColors.leafGreen,
+                size: 6,
               ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Text(
               busy ? 'Menyimpan...' : 'Live · $hh.$mm.$ss',
               style: SehatiTheme.label.copyWith(
@@ -251,25 +248,44 @@ class SehatiQueueStepper extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
-                    Container(
-                      width: 28,
-                      height: 28,
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 320),
+                      curve: Curves.easeOutCubic,
+                      width: isCurrent ? 32 : 28,
+                      height: isCurrent ? 32 : 28,
                       decoration: BoxDecoration(
                         color: done
                             ? SehatiColors.leafGreen
                             : SehatiColors.softDivider,
                         shape: BoxShape.circle,
                         border: isCurrent
-                            ? Border.all(color: SehatiColors.sage, width: 3)
+                            ? Border.all(color: SehatiColors.sage, width: 3.5)
+                            : null,
+                        boxShadow: isCurrent
+                            ? [
+                                BoxShadow(
+                                  color: SehatiColors.leafGreen
+                                      .withValues(alpha: 0.25),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
                             : null,
                       ),
-                      child: Icon(
-                        done ? Icons.check_rounded : Icons.circle,
-                        size: done ? 16 : 8,
-                        color: done
-                            ? SehatiColors.warmWhite
-                            : SehatiColors.slateGreen,
-                      ),
+                      child: isCurrent && status != AntreanStatus.selesai
+                          ? const Center(
+                              child: SehatiPulseDot(
+                                color: SehatiColors.warmWhite,
+                                size: 6,
+                              ),
+                            )
+                          : Icon(
+                              done ? Icons.check_rounded : Icons.circle,
+                              size: done ? 16 : 8,
+                              color: done
+                                  ? SehatiColors.warmWhite
+                                  : SehatiColors.slateGreen,
+                            ),
                     ),
                     const SizedBox(height: 5),
                     Text(
@@ -593,69 +609,83 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
-        side: BorderSide(color: foreground.withValues(alpha: 0.16)),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(icon, size: 20, color: foreground),
-                  if (onTap != null)
-                    Icon(Icons.arrow_forward_ios_rounded,
-                        size: 12, color: foreground.withValues(alpha: 0.65)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      value,
-                      style: SehatiTheme.pageTitle.copyWith(
-                        color: foreground,
-                        fontSize: 24,
-                        height: 1.15,
+    return SehatiPressScale(
+      enabled: onTap != null,
+      child: Card(
+        color: background,
+        elevation: 1.5,
+        shadowColor: foreground.withValues(alpha: 0.14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+          side: BorderSide(color: foreground.withValues(alpha: 0.14)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: foreground.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(icon, size: 17, color: foreground),
+                    ),
+                    if (onTap != null)
+                      Icon(Icons.arrow_forward_ios_rounded,
+                          size: 12, color: foreground.withValues(alpha: 0.6)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: SehatiAnimatedCount(
+                        text: value,
+                        style: SehatiTheme.pageTitle.copyWith(
+                          color: foreground,
+                          fontSize: 22,
+                          height: 1.12,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: SehatiTheme.label.copyWith(
-                      color: foreground,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  if (subtitle != null)
+                    const SizedBox(height: 1),
                     Text(
-                      subtitle!,
+                      label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: SehatiTheme.caption.copyWith(
-                        fontSize: 11,
-                        color: foreground.withValues(alpha: 0.8),
+                      style: SehatiTheme.label.copyWith(
+                        color: foreground,
+                        fontSize: 12,
+                        height: 1.2,
                       ),
                     ),
-                ],
-              ),
-            ],
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SehatiTheme.caption.copyWith(
+                          fontSize: 11,
+                          height: 1.2,
+                          color: foreground.withValues(alpha: 0.8),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
