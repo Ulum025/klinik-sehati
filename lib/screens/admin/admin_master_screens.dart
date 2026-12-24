@@ -41,7 +41,7 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
       context: context,
       title: referenced ? 'Nonaktifkan dokter?' : 'Hapus data dokter?',
       message: referenced
-          ? '${dokter.nama} memiliki riwayat reservasi sehingga akan dinonaktifkan agar data SQLite tetap utuh.'
+          ? '${dokter.nama} memiliki riwayat kunjungan sehingga akan dinonaktifkan agar catatan medis tetap utuh.'
           : '${dokter.nama} akan dihapus permanen dari daftar dokter.',
       confirmLabel: referenced ? 'Nonaktifkan' : 'Ya, hapus dokter',
       destructive: true,
@@ -197,6 +197,7 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
                                       children: [
                                         SehatiDokterAvatar(
                                           nama: d.nama,
+                                          fotoPath: d.fotoPath,
                                           width: 56,
                                           height: 64,
                                         ),
@@ -303,6 +304,8 @@ class _DokterFormScreenState extends State<DokterFormScreen> {
   final _expCtrl = TextEditingController();
   String _poliId = 'poli-umum';
   bool _aktif = true;
+  String? _fotoPath;
+  bool _clearFoto = false;
 
   @override
   void initState() {
@@ -318,11 +321,30 @@ class _DokterFormScreenState extends State<DokterFormScreen> {
       _expCtrl.text = '${d.pengalamanTahun}';
       _poliId = d.poliId;
       _aktif = d.aktif;
+      _fotoPath = d.fotoPath;
     } else {
       _poliId = widget.controller.poliList.first.poliId;
       _biayaCtrl.text = '50000';
       _expCtrl.text = '5';
     }
+  }
+
+  Future<void> _pickDoctorPhoto() async {
+    final picked = await showSehatiPhotoPicker(
+      context,
+      hasCustomPhoto: _fotoPath != null,
+      title: 'Ubah foto dokter',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (picked.removed) {
+        _fotoPath = null;
+        _clearFoto = true;
+      } else {
+        _fotoPath = picked.dataUrl;
+        _clearFoto = false;
+      }
+    });
   }
 
   @override
@@ -356,6 +378,7 @@ class _DokterFormScreenState extends State<DokterFormScreen> {
       telepon: _hpCtrl.text.trim(),
       email: _emailCtrl.text.trim(),
       biaya: int.parse(_biayaCtrl.text.trim()),
+      fotoPath: _clearFoto ? null : _fotoPath,
       aktif: _aktif,
     );
     Navigator.pop(context, result);
@@ -376,6 +399,57 @@ class _DokterFormScreenState extends State<DokterFormScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Center(
+                      child: Column(
+                        children: [
+                          GestureDetector(
+                            onTap: _pickDoctorPhoto,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                SehatiDokterAvatar(
+                                  nama: _namaCtrl.text.isNotEmpty
+                                      ? _namaCtrl.text
+                                      : (widget.dokter?.nama ?? 'Dokter'),
+                                  fotoPath: _clearFoto ? null : _fotoPath,
+                                  width: 78,
+                                  height: 90,
+                                  radius: 16,
+                                ),
+                                Positioned(
+                                  right: -6,
+                                  bottom: -6,
+                                  child: Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: SehatiColors.leafGreen,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                          color: SehatiColors.warmWhite,
+                                          width: 2),
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 14,
+                                      color: SehatiColors.warmWhite,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton.icon(
+                            onPressed: _pickDoctorPhoto,
+                            icon: const Icon(Icons.photo_camera_outlined,
+                                size: 18),
+                            label: const Text('Ubah foto dokter'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     SehatiFormField(
                       label: 'Nama lengkap dan gelar',
                       requiredField: true,
@@ -1047,7 +1121,7 @@ class AdminPoliScreen extends StatelessWidget {
               const InfoBanner(
                 icon: Icons.info_outline_rounded,
                 text:
-                    'Data poli adalah data referensi (hanya ditampilkan). Nomor antrean dimulai ulang setiap tanggal dan terpisah per poli.',
+                    'Daftar poli layanan aktif di Klinik Sehati. Nomor antrean dimulai ulang setiap tanggal untuk masing-masing poli.',
               ),
               const SizedBox(height: 14),
               ...controller.poliList.map((p) {

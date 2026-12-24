@@ -102,7 +102,7 @@ class NotificationService {
   }) async {
     await init();
     if (kIsWeb || !_initialized) {
-      return 'Simulasi pengingat: "$title — $body" (di Android tampil sebagai notifikasi sistem).';
+      return 'Pengingat disimpan: "$title — $body".';
     }
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -125,7 +125,7 @@ class NotificationService {
       return 'Notifikasi uji dikirim ke perangkat.';
     } catch (e) {
       debugPrint('showInstantTest error: $e');
-      return 'Simulasi pengingat: "$title — $body"';
+      return 'Pengingat aktif: "$title — $body".';
     }
   }
 

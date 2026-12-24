@@ -130,6 +130,7 @@ class AppUser {
     required this.telepon,
     required this.role,
     required this.passwordHash,
+    this.fotoPath,
     required this.createdAt,
   });
 
@@ -139,6 +140,7 @@ class AppUser {
   final String telepon;
   final UserRole role;
   final String passwordHash;
+  final String? fotoPath;
   final DateTime createdAt;
 
   AppUser copyWith({
@@ -146,6 +148,8 @@ class AppUser {
     String? nama,
     String? telepon,
     String? passwordHash,
+    String? fotoPath,
+    bool clearFoto = false,
   }) =>
       AppUser(
         userId: userId,
@@ -154,6 +158,7 @@ class AppUser {
         telepon: telepon ?? this.telepon,
         role: role,
         passwordHash: passwordHash ?? this.passwordHash,
+        fotoPath: clearFoto ? null : (fotoPath ?? this.fotoPath),
         createdAt: createdAt,
       );
 
@@ -164,6 +169,7 @@ class AppUser {
         'telepon': telepon,
         'role': role.code,
         'password_hash': passwordHash,
+        'foto_path': fotoPath,
         'created_at': createdAt.toIso8601String(),
       };
 
@@ -174,6 +180,7 @@ class AppUser {
         telepon: (j['telepon'] as String?) ?? '',
         role: UserRoleExt.fromCode(j['role'] as String?),
         passwordHash: (j['password_hash'] as String?) ?? '',
+        fotoPath: j['foto_path'] as String?,
         createdAt: DateTime.tryParse((j['created_at'] as String?) ?? '') ??
             DateTime.now(),
       );
@@ -299,6 +306,7 @@ class Dokter {
     this.telepon = '',
     this.email = '',
     this.biaya = 50000,
+    this.fotoPath,
     this.aktif = true,
   });
 
@@ -311,6 +319,7 @@ class Dokter {
   final String telepon;
   final String email;
   final int biaya;
+  final String? fotoPath;
   final bool aktif;
 
   Dokter copyWith({
@@ -322,6 +331,8 @@ class Dokter {
     String? telepon,
     String? email,
     int? biaya,
+    String? fotoPath,
+    bool clearFoto = false,
     bool? aktif,
   }) =>
       Dokter(
@@ -334,6 +345,7 @@ class Dokter {
         telepon: telepon ?? this.telepon,
         email: email ?? this.email,
         biaya: biaya ?? this.biaya,
+        fotoPath: clearFoto ? null : (fotoPath ?? this.fotoPath),
         aktif: aktif ?? this.aktif,
       );
 
@@ -347,6 +359,7 @@ class Dokter {
         'telepon': telepon,
         'email': email,
         'biaya': biaya,
+        'foto_path': fotoPath,
         'aktif': aktif,
       };
 
@@ -360,6 +373,7 @@ class Dokter {
         telepon: (j['telepon'] as String?) ?? '',
         email: (j['email'] as String?) ?? '',
         biaya: (j['biaya'] as num?)?.toInt() ?? 50000,
+        fotoPath: j['foto_path'] as String?,
         aktif: (j['aktif'] as bool?) ?? true,
       );
 }

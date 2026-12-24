@@ -396,7 +396,8 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                 const SizedBox(height: 14),
                 const InfoBanner(
                   icon: Icons.info_outline_rounded,
-                  text: 'No. RM berlaku seumur hidup dan tersimpan di SQLite.',
+                  text:
+                      'Nomor rekam medis berlaku seumur hidup untuk seluruh kunjungan Anda di Klinik Sehati.',
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -681,6 +682,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                       children: [
                         SehatiDokterAvatar(
                           nama: d.nama,
+                          fotoPath: d.fotoPath,
                           width: 52,
                           height: 60,
                         ),
@@ -1027,8 +1029,10 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
             const SizedBox(height: 16),
             Text('Reservasi berhasil!',
                 textAlign: TextAlign.center, style: SehatiTheme.pageTitle),
-            Text('Tiket Anda tersimpan aman di database SQLite.',
-                textAlign: TextAlign.center, style: SehatiTheme.caption),
+            Text(
+                'Tunjukkan nomor antrean Anda kepada petugas saat tiba di klinik.',
+                textAlign: TextAlign.center,
+                style: SehatiTheme.caption),
             const SizedBox(height: 20),
             Card(
               color: SehatiColors.warmWhite,

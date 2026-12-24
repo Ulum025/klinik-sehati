@@ -62,9 +62,9 @@ class AntreanScreen extends StatelessWidget {
                   )),
               const SizedBox(height: 8),
               const InfoBanner(
-                icon: Icons.lock_outline_rounded,
+                icon: Icons.info_outline_rounded,
                 text:
-                    'Status antrean hanya dimajukan satu tahap oleh Admin Klinik (Terdaftar → Dipanggil → Selesai).',
+                    'Harap berada di sekitar ruang tunggu ketika nomor antrean Anda hampir dipanggil.',
               ),
             ],
           ),
@@ -241,7 +241,7 @@ class _AntreanCard extends StatelessWidget {
               if (!context.mounted) return;
               showSehatiSnackBar(
                 context,
-                'Status antrean diperbarui dari SQLite.',
+                'Status antrean berhasil diperbarui.',
               );
             },
             child: const Text('Perbarui antrean'),
@@ -357,7 +357,7 @@ class _PengingatKunjunganScreenState extends State<PengingatKunjunganScreen> {
                         const InfoBanner(
                           icon: Icons.notifications_none_rounded,
                           text:
-                              'Pengingat lokal dikirim langsung dari perangkat sebelum jadwal kunjungan, tanpa push server (F6).',
+                              'Aktifkan pengingat agar Anda menerima pemberitahuan sebelum jadwal kunjungan tiba.',
                         ),
                         const SizedBox(height: 16),
                         Text('Waktu pengingat sebelum jadwal',

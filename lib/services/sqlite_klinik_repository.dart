@@ -19,7 +19,7 @@ class SqliteKlinikRepository implements KlinikRepository {
   });
 
   static const String _dbName = 'klinik_sehati.db';
-  static const int _dbVersion = 1;
+  static const int _dbVersion = 2;
   static const String _sessionKey = 'klinik_sehati_session_user_id_v1';
   static const String _onboardingKey = 'klinik_sehati_onboarding_done_v1';
 
@@ -31,7 +31,7 @@ class SqliteKlinikRepository implements KlinikRepository {
       StreamController<ClinicDatabaseState>.broadcast();
 
   @override
-  String get modeLabel => 'SQLite Lokal (klinik_sehati.db · Realtime)';
+  String get modeLabel => 'Penyimpanan Lokal';
 
   Stream<ClinicDatabaseState> watchAll() => _streamCtrl.stream;
 
@@ -54,6 +54,16 @@ class SqliteKlinikRepository implements KlinikRepository {
           await _createSchema(db);
           await _insertStateRows(db, LocalKlinikRepository.buildSeedData());
         },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            try {
+              await db.execute('ALTER TABLE users ADD COLUMN foto_path TEXT');
+            } catch (_) {}
+            try {
+              await db.execute('ALTER TABLE dokter ADD COLUMN foto_path TEXT');
+            } catch (_) {}
+          }
+        },
       ),
     );
     return _db!;
@@ -68,6 +78,7 @@ class SqliteKlinikRepository implements KlinikRepository {
         telepon TEXT NOT NULL DEFAULT '',
         role TEXT NOT NULL CHECK (role IN ('admin', 'pasien')),
         password_hash TEXT NOT NULL,
+        foto_path TEXT,
         created_at TEXT NOT NULL
       )
     ''');
@@ -109,6 +120,7 @@ class SqliteKlinikRepository implements KlinikRepository {
         telepon TEXT NOT NULL DEFAULT '',
         email TEXT NOT NULL DEFAULT '',
         biaya INTEGER NOT NULL DEFAULT 50000,
+        foto_path TEXT,
         aktif INTEGER NOT NULL DEFAULT 1,
         FOREIGN KEY (poli_id) REFERENCES poli (poli_id) ON DELETE RESTRICT
       )

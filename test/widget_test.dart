@@ -48,6 +48,17 @@ void main() {
     expect(reg.isOk, isTrue);
     expect(events, isNotEmpty);
 
+    // Pastikan foto profil kustom tersimpan & terbaca kembali dari SQLite v2
+    const samplePhoto = 'data:image/png;base64,iVBORw0KGgo=';
+    final photoRes = await ctrl.updateCurrentPhoto(samplePhoto);
+    expect(photoRes.isOk, isTrue);
+    expect(ctrl.currentUser?.fotoPath, samplePhoto);
+    final reloaded = await repo.loadAll();
+    expect(
+      reloaded.users.firstWhere((u) => u.email == 'siti@gmail.com').fotoPath,
+      samplePhoto,
+    );
+
     await sub.cancel();
     await repo.close();
   });

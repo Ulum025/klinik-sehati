@@ -96,6 +96,7 @@ class AdminHomeScreen extends StatelessWidget {
                         ),
                         child: SehatiUserAvatar(
                           nama: user?.nama ?? 'Rani',
+                          fotoPath: user?.fotoPath,
                           size: 54,
                           isAdmin: true,
                         ),
@@ -511,10 +512,7 @@ class AdminMenuScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Kelola klinik', style: SehatiTheme.pageTitle),
-            Text(
-              '${user?.nama ?? 'Admin'} · ${controller.storageModeLabel}',
-              style: SehatiTheme.caption,
-            ),
+            Text(user?.nama ?? 'Admin', style: SehatiTheme.caption),
             const SizedBox(height: 14),
             Card(
               child: Column(
@@ -540,21 +538,21 @@ class AdminMenuScreen extends StatelessWidget {
                   const Divider(),
                   SehatiMenuTile(
                     icon: Icons.medical_services_outlined,
-                    title: 'Data dokter (CRUD)',
+                    title: 'Data dokter',
                     subtitle: '${controller.totalDokter} dokter',
                     onTap: () => onSwitchTab(1),
                   ),
                   const Divider(),
                   SehatiMenuTile(
                     icon: Icons.calendar_month_outlined,
-                    title: 'Jadwal praktik (CRUD)',
+                    title: 'Jadwal praktik',
                     subtitle: '${controller.totalJadwal} jadwal',
                     onTap: () => onSwitchTab(2),
                   ),
                   const Divider(),
                   SehatiMenuTile(
                     icon: Icons.local_hospital_outlined,
-                    title: 'Data poli (Referensi)',
+                    title: 'Data poli',
                     subtitle: '${controller.poliList.length} poli',
                     onTap: () => Navigator.push(
                       context,
@@ -607,7 +605,7 @@ class AdminMenuScreen extends StatelessWidget {
                   const Divider(),
                   SehatiMenuTile(
                     icon: Icons.person_outline_rounded,
-                    title: 'Profil admin & SQLite',
+                    title: 'Profil admin',
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -819,7 +817,7 @@ class AdminLaporanScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text('Laporan', style: SehatiTheme.pageTitle),
-                        Text('Ringkasan real-time dari database SQLite.',
+                        Text('Rekap layanan dan pembayaran Klinik Sehati.',
                             style: SehatiTheme.caption),
                         const SizedBox(height: 16),
                         GridView.count(

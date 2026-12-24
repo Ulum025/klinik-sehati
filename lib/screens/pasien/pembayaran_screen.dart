@@ -149,7 +149,7 @@ class DetailTagihanScreen extends StatelessWidget {
                     const InfoBanner(
                       icon: Icons.info_outline_rounded,
                       text:
-                          'Pembayaran ini simulasi tanpa payment gateway. Status antrean tidak berubah karena pembayaran.',
+                          'Pilih metode QRIS atau bayar tunai di loket klinik untuk menyelesaikan tagihan.',
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -296,16 +296,12 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
       // Fallback simulasi jika kamera/galeri tidak tersedia di platform ini.
     }
     if (!mounted) return;
-    final stamp = DateTime.now();
-    setState(() {
-      _selectedPath =
-          'simulasi://bukti-qris-${stamp.millisecondsSinceEpoch}.jpg';
-      _selectedName =
-          'bukti-qris-${stamp.day.toString().padLeft(2, '0')}${stamp.month.toString().padLeft(2, '0')}${stamp.year.toString().substring(2)}.jpg';
-    });
     showSehatiSnackBar(
       context,
-      'Menggunakan lampiran bukti simulasi: $_selectedName',
+      source == ImageSource.camera
+          ? 'Kamera tidak tersedia pada perangkat ini.'
+          : 'Tidak dapat membuka galeri saat ini.',
+      isError: true,
     );
   }
 
@@ -385,18 +381,6 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                   onPressed: () => _pickProof(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt_outlined),
                   label: const Text('Ambil foto bukti'),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () {
-                    final now = DateTime.now();
-                    setState(() {
-                      _selectedPath = 'simulasi://bukti-qris-demo.jpg';
-                      _selectedName =
-                          'bukti-qris-${now.day.toString().padLeft(2, '0')}${now.month.toString().padLeft(2, '0')}${now.year.toString().substring(2)}.jpg';
-                    });
-                  },
-                  child: const Text('Gunakan foto bukti simulasi'),
                 ),
               ],
             ],

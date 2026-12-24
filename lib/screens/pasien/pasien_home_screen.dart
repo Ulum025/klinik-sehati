@@ -86,6 +86,7 @@ class PasienHomeScreen extends StatelessWidget {
                     onTap: onOpenProfil,
                     child: SehatiUserAvatar(
                       nama: user?.nama ?? 'Pasien',
+                      fotoPath: user?.fotoPath,
                       size: 56,
                     ),
                   ),
@@ -496,14 +497,7 @@ class PasienHomeScreen extends StatelessWidget {
                 }),
               ],
 
-              if (profile != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'No. RM Anda: ${profile.nomorRm}',
-                  textAlign: TextAlign.center,
-                  style: SehatiTheme.caption.copyWith(fontSize: 12),
-                ),
-              ],
+              if (profile != null) const SizedBox(height: 4),
             ],
           ),
         ),
@@ -606,10 +600,19 @@ class TentangKlinikScreen extends StatelessWidget {
                               style: SehatiTheme.body.copyWith(height: 1.6),
                             ),
                             const SizedBox(height: 10),
-                            Text(
-                              'Periksa ketersediaan →',
-                              style: SehatiTheme.label.copyWith(
-                                color: SehatiColors.leafGreen,
+                            InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => onPilihPoli(
+                                  controller.poliList.first.poliId),
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                child: Text(
+                                  'Periksa ketersediaan →',
+                                  style: SehatiTheme.label.copyWith(
+                                    color: SehatiColors.leafGreen,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -675,7 +678,10 @@ class TentangKlinikScreen extends StatelessWidget {
                               padding: const EdgeInsets.all(14),
                               child: Row(
                                 children: [
-                                  SehatiDokterAvatar(nama: d.nama),
+                                  SehatiDokterAvatar(
+                                    nama: d.nama,
+                                    fotoPath: d.fotoPath,
+                                  ),
                                   const SizedBox(width: 14),
                                   Expanded(
                                     child: Column(
@@ -701,13 +707,9 @@ class TentangKlinikScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      'Foto dokter merupakan ilustrasi profil.',
-                      style: SehatiTheme.caption.copyWith(fontSize: 12),
-                    ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
 
-                    // Fasilitas inklusif asli dari Figma SVG
+                    // Fasilitas Klinik
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -729,11 +731,6 @@ class TentangKlinikScreen extends StatelessWidget {
                             Text(
                               '• Ruang tunggu nyaman\n• Akses kursi roda\n• Apotek dan parkir luas',
                               style: SehatiTheme.body.copyWith(height: 1.7),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Ilustrasi konseptual fasilitas inklusif Klinik Sehati.',
-                              style: SehatiTheme.caption.copyWith(fontSize: 12),
                             ),
                           ],
                         ),

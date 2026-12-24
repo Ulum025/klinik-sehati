@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../config/app_theme.dart';
 import '../models/klinik_models.dart';
@@ -441,22 +442,39 @@ String? dokterPhotoAsset(String nama) {
 }
 
 /// Foto profil dokter berbentuk rounded-rectangle 48×56 persis Figma.
+/// Mendukung foto unggahan kustom (`fotoPath` base64), foto dokter bawaan, atau inisial.
 class SehatiDokterAvatar extends StatelessWidget {
   const SehatiDokterAvatar({
     super.key,
     required this.nama,
+    this.fotoPath,
     this.width = 48,
     this.height = 56,
     this.radius = 12,
   });
 
   final String nama;
+  final String? fotoPath;
   final double width;
   final double height;
   final double radius;
 
   @override
   Widget build(BuildContext context) {
+    final memBytes = _decodeDataUrl(fotoPath);
+    if (memBytes != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.memory(
+          memBytes,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+        ),
+      );
+    }
+
     final asset = dokterPhotoAsset(nama);
     if (asset != null) {
       return ClipRRect(
@@ -492,30 +510,53 @@ class SehatiDokterAvatar extends StatelessWidget {
   }
 }
 
-/// Foto profil pengguna lingkaran (Subiartini / Rani dari Figma).
+/// Decode gambar base64 data URL (mis. hasil unggahan galeri/kamera).
+dynamic _decodeDataUrl(String? path) {
+  if (path == null ||
+      !path.startsWith('data:image/') ||
+      !path.contains(';base64,')) {
+    return null;
+  }
+  try {
+    return base64Decode(path.split(';base64,').last);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Foto profil pengguna lingkaran. Mendukung foto kustom (`fotoPath` base64),
+/// foto bawaan akun (`Subiartini` / `Rani`), atau inisial nama.
+/// Bila [onTapEdit] diberikan, menampilkan badge ikon kamera untuk mengganti foto.
 class SehatiUserAvatar extends StatelessWidget {
   const SehatiUserAvatar({
     super.key,
     required this.nama,
+    this.fotoPath,
     this.size = 56,
     this.isAdmin = false,
+    this.onTapEdit,
   });
 
   final String nama;
+  final String? fotoPath;
   final double size;
   final bool isAdmin;
+  final VoidCallback? onTapEdit;
 
   @override
   Widget build(BuildContext context) {
+    final memBytes = _decodeDataUrl(fotoPath);
     final n = nama.toLowerCase();
     String? asset;
-    if (n.contains('subiartini')) {
-      asset = 'assets/images/profil_subiartini.jpg';
-    } else if (n.contains('rani') || isAdmin) {
-      asset = 'assets/images/profil_rani.jpg';
+    if (memBytes == null) {
+      if (n.contains('subiartini')) {
+        asset = 'assets/images/profil_subiartini.jpg';
+      } else if (n.contains('rani') || isAdmin) {
+        asset = 'assets/images/profil_rani.jpg';
+      }
     }
 
-    return Container(
+    final avatar = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -524,22 +565,163 @@ class SehatiUserAvatar extends StatelessWidget {
         border: Border.all(color: SehatiColors.sageBorder, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
-      child: asset != null
-          ? Image.asset(
-              asset,
+      child: memBytes != null
+          ? Image.memory(
+              memBytes,
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
             )
-          : Center(
-              child: Text(
-                nama.isEmpty ? 'U' : nama.substring(0, 1).toUpperCase(),
-                style: SehatiTheme.sectionTitle.copyWith(
+          : asset != null
+              ? Image.asset(
+                  asset,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                )
+              : Center(
+                  child: Text(
+                    nama.isEmpty ? 'U' : nama.substring(0, 1).toUpperCase(),
+                    style: SehatiTheme.sectionTitle.copyWith(
+                      color: SehatiColors.leafGreen,
+                      fontSize: size * 0.36,
+                    ),
+                  ),
+                ),
+    );
+
+    if (onTapEdit == null) return avatar;
+
+    final badgeSize = math.max(22.0, size * 0.34);
+    return GestureDetector(
+      onTap: onTapEdit,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            avatar,
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: badgeSize,
+                height: badgeSize,
+                decoration: BoxDecoration(
                   color: SehatiColors.leafGreen,
-                  fontSize: size * 0.36,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: SehatiColors.warmWhite, width: 2),
+                ),
+                child: Icon(
+                  Icons.camera_alt_rounded,
+                  color: SehatiColors.warmWhite,
+                  size: badgeSize * 0.52,
                 ),
               ),
             ),
+          ],
+        ),
+      ),
     );
+  }
+}
+
+/// Modal pemilihan foto profil / dokter (Galeri, Kamera, atau Hapus foto).
+/// Mengembalikan `('set', dataUrl)`, `('remove', null)`, atau `null` jika dibatalkan.
+Future<({bool removed, String? dataUrl})?> showSehatiPhotoPicker(
+  BuildContext context, {
+  required bool hasCustomPhoto,
+  String title = 'Ubah foto profil',
+}) async {
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: SehatiColors.warmWhite,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: SehatiColors.softDivider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(title, style: SehatiTheme.sectionTitle),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: SehatiColors.softMint,
+                child: Icon(Icons.photo_library_outlined,
+                    color: SehatiColors.leafGreen),
+              ),
+              title: Text('Pilih dari galeri', style: SehatiTheme.bodyStrong),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: SehatiColors.softMint,
+                child: Icon(Icons.camera_alt_outlined,
+                    color: SehatiColors.leafGreen),
+              ),
+              title: Text('Ambil foto kamera', style: SehatiTheme.bodyStrong),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+            if (hasCustomPhoto)
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: SehatiColors.errorBg,
+                  child: Icon(Icons.delete_outline_rounded,
+                      color: SehatiColors.errorFg),
+                ),
+                title: Text(
+                  'Hapus foto kustom',
+                  style: SehatiTheme.bodyStrong
+                      .copyWith(color: SehatiColors.errorFg),
+                ),
+                onTap: () => Navigator.pop(ctx, 'remove'),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  if (choice == null) return null;
+  if (choice == 'remove') return (removed: true, dataUrl: null);
+
+  try {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 640,
+      maxHeight: 640,
+      imageQuality: 78,
+    );
+    if (picked == null) return null;
+    final bytes = await picked.readAsBytes();
+    final ext = picked.name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+    return (removed: false, dataUrl: 'data:image/$ext;base64,${base64Encode(bytes)}');
+  } catch (_) {
+    if (context.mounted) {
+      showSehatiSnackBar(
+        context,
+        choice == 'camera'
+            ? 'Kamera tidak tersedia pada perangkat ini.'
+            : 'Tidak dapat membuka galeri saat ini.',
+        isError: true,
+      );
+    }
+    return null;
   }
 }
 
@@ -1260,7 +1442,7 @@ class SimulatedQrisCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'SIMULASI · QR TIDAK AKTIF',
+            'Scan kode QRIS untuk membayar',
             style: SehatiTheme.caption.copyWith(fontSize: 13),
             textAlign: TextAlign.center,
           ),

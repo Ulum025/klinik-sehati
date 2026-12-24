@@ -52,7 +52,21 @@ class ProfilPasienScreen extends StatelessWidget {
                       children: [
                         SehatiUserAvatar(
                           nama: user?.nama ?? 'Pasien',
-                          size: 62,
+                          fotoPath: user?.fotoPath,
+                          size: 64,
+                          onTapEdit: () async {
+                            final picked = await showSehatiPhotoPicker(
+                              context,
+                              hasCustomPhoto: user?.fotoPath != null,
+                            );
+                            if (picked == null || !context.mounted) return;
+                            final res = await controller.updateCurrentPhoto(
+                              picked.removed ? null : picked.dataUrl,
+                            );
+                            if (!context.mounted) return;
+                            showSehatiSnackBar(context, res.message,
+                                isError: !res.isOk);
+                          },
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -369,6 +383,8 @@ class _UbahProfilPasienScreenState extends State<UbahProfilPasienScreen> {
   final _hpCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _alamatCtrl = TextEditingController();
+  String? _fotoPath;
+  bool _clearFoto = false;
 
   @override
   void initState() {
@@ -379,6 +395,7 @@ class _UbahProfilPasienScreenState extends State<UbahProfilPasienScreen> {
     _hpCtrl.text = u?.telepon ?? '';
     _emailCtrl.text = u?.email ?? '';
     _alamatCtrl.text = p?.alamat ?? '';
+    _fotoPath = u?.fotoPath;
   }
 
   @override
@@ -390,6 +407,23 @@ class _UbahProfilPasienScreenState extends State<UbahProfilPasienScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    final picked = await showSehatiPhotoPicker(
+      context,
+      hasCustomPhoto: _fotoPath != null,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (picked.removed) {
+        _fotoPath = null;
+        _clearFoto = true;
+      } else {
+        _fotoPath = picked.dataUrl;
+        _clearFoto = false;
+      }
+    });
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final res = await widget.controller.updateCurrentProfile(
@@ -397,6 +431,8 @@ class _UbahProfilPasienScreenState extends State<UbahProfilPasienScreen> {
       email: _emailCtrl.text,
       telepon: _hpCtrl.text,
       alamat: _alamatCtrl.text,
+      fotoPath: _fotoPath,
+      clearFoto: _clearFoto,
     );
     if (!mounted) return;
     showSehatiSnackBar(context, res.message, isError: !res.isOk);
@@ -406,6 +442,7 @@ class _UbahProfilPasienScreenState extends State<UbahProfilPasienScreen> {
   @override
   Widget build(BuildContext context) {
     final p = widget.controller.currentPasienProfile;
+    final u = widget.controller.currentUser;
     return Scaffold(
       backgroundColor: SehatiColors.ivory,
       body: Column(
@@ -419,6 +456,28 @@ class _UbahProfilPasienScreenState extends State<UbahProfilPasienScreen> {
                   children: [
                     Text('Ubah data pribadi', style: SehatiTheme.pageTitle),
                     const SizedBox(height: 14),
+                    Center(
+                      child: Column(
+                        children: [
+                          SehatiUserAvatar(
+                            nama: _namaCtrl.text.isNotEmpty
+                                ? _namaCtrl.text
+                                : (u?.nama ?? 'Pasien'),
+                            fotoPath: _clearFoto ? null : _fotoPath,
+                            size: 84,
+                            onTapEdit: _pickPhoto,
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton.icon(
+                            onPressed: _pickPhoto,
+                            icon: const Icon(Icons.photo_camera_outlined,
+                                size: 18),
+                            label: const Text('Ubah foto profil'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -585,30 +644,17 @@ class PengaturanPasienScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        InfoBanner(
-                          icon: Icons.storage_rounded,
-                          text:
-                              'Penyimpanan aktif: ${controller.storageModeLabel}',
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final ok = await showSehatiConfirmDialog(
-                              context: context,
-                              title: 'Pulihkan data demo?',
-                              message:
-                                  'Seluruh tabel SQLite akan dikembalikan ke data contoh awal Klinik Sehati.',
-                              confirmLabel: 'Pulihkan',
-                              destructive: true,
-                            );
-                            if (!ok || !context.mounted) return;
-                            final res = await controller.resetDemoData();
-                            if (!context.mounted) return;
-                            showSehatiSnackBar(context, res.message,
-                                isError: !res.isOk);
-                          },
-                          icon: const Icon(Icons.restore_rounded),
-                          label: const Text('Reset data demo SQLite'),
+                        const Card(
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: SehatiColors.softMint,
+                              child: Icon(Icons.verified_outlined,
+                                  color: SehatiColors.leafGreen),
+                            ),
+                            title: Text('Klinik Sehati',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text('Versi aplikasi 1.0.0'),
+                          ),
                         ),
                       ],
                     ),

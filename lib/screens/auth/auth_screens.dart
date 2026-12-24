@@ -55,20 +55,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _fillDemo(UserRole role) {
-    setState(() {
-      _role = role;
-      _errorText = null;
-      if (role == UserRole.admin) {
-        _emailCtrl.text = 'admin@klinikku.id';
-        _passCtrl.text = 'admin1234';
-      } else {
-        _emailCtrl.text = 'subartini@gmail.com';
-        _passCtrl.text = 'pasien1234';
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final isAdminMode = _role == UserRole.admin;
@@ -227,7 +213,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           if (isAdminMode) {
                             showSehatiSnackBar(
                               context,
-                              'Akun Admin disiapkan langsung di database oleh pengelola klinik.',
+                              'Silakan hubungi pengelola Klinik Sehati untuk bantuan akses admin.',
                             );
                           } else {
                             Navigator.push(
@@ -294,63 +280,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       const InfoBanner(
                         icon: Icons.admin_panel_settings_outlined,
                         text:
-                            'Pendaftaran akun baru hanya untuk Pasien. Akun Admin dibuat langsung di database.',
+                            'Akun admin dikelola oleh pihak Klinik Sehati. Pendaftaran akun baru khusus untuk pasien.',
                       ),
-                    const SizedBox(height: 24),
-                    // Akses cepat demo yang bersih & minimalis (sesuai palet Figma)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: SehatiColors.warmWhite,
-                        borderRadius:
-                            BorderRadius.circular(SehatiTheme.radiusCard),
-                        border: Border.all(color: SehatiColors.sageBorder),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Akun demo (${widget.controller.storageModeLabel})',
-                            style: SehatiTheme.caption.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size.fromHeight(42),
-                                    backgroundColor: SehatiColors.softMint,
-                                    side: const BorderSide(
-                                        color: SehatiColors.sage),
-                                    foregroundColor: SehatiColors.leafGreen,
-                                  ),
-                                  onPressed: () => _fillDemo(UserRole.pasien),
-                                  child: const Text('Isi Pasien'),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size.fromHeight(42),
-                                    backgroundColor: SehatiColors.softMint,
-                                    side: const BorderSide(
-                                        color: SehatiColors.sage),
-                                    foregroundColor: SehatiColors.leafGreen,
-                                  ),
-                                  onPressed: () => _fillDemo(UserRole.admin),
-                                  child: const Text('Isi Admin'),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),

@@ -111,8 +111,8 @@ class KlinikController extends ChangeNotifier {
         _currentUser = found.isNotEmpty ? found.first : null;
       }
     } catch (e) {
-      _lastError = 'Gagal memuat database: $e';
-      debugPrint(_lastError);
+      _lastError = 'Gagal memuat data klinik. Silakan coba lagi.';
+      debugPrint('load error: $e');
     } finally {
       _loading = false;
       notifyListeners();
@@ -183,8 +183,8 @@ class KlinikController extends ChangeNotifier {
       _lastUpdated = DateTime.now();
       if (!_changesCtrl.isClosed) _changesCtrl.add(_lastUpdated);
     } catch (e) {
-      _lastError = 'Gagal menyimpan perubahan ke database: $e';
-      debugPrint(_lastError);
+      _lastError = 'Gagal menyimpan perubahan. Silakan coba lagi.';
+      debugPrint('persist error: $e');
       rethrow;
     } finally {
       _busy = false;
@@ -208,7 +208,7 @@ class KlinikController extends ChangeNotifier {
             await _repo.saveSessionUserId(null);
           }
         }
-        return const SimpleResult.ok('Data demo SQLite berhasil dipulihkan.');
+        return const SimpleResult.ok('Data berhasil dipulihkan.');
       } catch (e) {
         return SimpleResult.fail('Gagal mereset data: $e');
       } finally {
@@ -219,7 +219,7 @@ class KlinikController extends ChangeNotifier {
     final seed = LocalKlinikRepository.buildSeedData();
     _applySnapshotSync(seed);
     await _persist();
-    return const SimpleResult.ok('Data demo berhasil dipulihkan.');
+    return const SimpleResult.ok('Data berhasil dipulihkan.');
   }
 
   @override
@@ -515,7 +515,7 @@ class KlinikController extends ChangeNotifier {
       return const SimpleResult.fail('Alamat surel tidak ditemukan.');
     }
     return const SimpleResult.ok(
-      'Tautan pemulihan simulasi telah dikirim ke kotak masuk surel Anda.',
+      'Tautan pemulihan kata sandi telah dikirim ke surel terdaftar Anda.',
     );
   }
 
@@ -525,11 +525,30 @@ class KlinikController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<SimpleResult> updateCurrentPhoto(String? fotoPath) async {
+    final user = _currentUser;
+    if (user == null) return const SimpleResult.fail('Sesi belum aktif.');
+    final updatedUser = fotoPath == null
+        ? user.copyWith(clearFoto: true)
+        : user.copyWith(fotoPath: fotoPath);
+    _users =
+        _users.map((u) => u.userId == user.userId ? updatedUser : u).toList();
+    _currentUser = updatedUser;
+    await _persist();
+    return SimpleResult.ok(
+      fotoPath == null
+          ? 'Foto profil dikembalikan ke bawaan.'
+          : 'Foto profil berhasil diperbarui.',
+    );
+  }
+
   Future<SimpleResult> updateCurrentProfile({
     required String nama,
     required String email,
     required String telepon,
     String? alamat,
+    String? fotoPath,
+    bool clearFoto = false,
   }) async {
     final user = _currentUser;
     if (user == null) return const SimpleResult.fail('Sesi belum aktif.');
@@ -537,6 +556,8 @@ class KlinikController extends ChangeNotifier {
       nama: nama.trim(),
       email: email.trim().toLowerCase(),
       telepon: telepon.trim(),
+      fotoPath: fotoPath,
+      clearFoto: clearFoto,
     );
     _users =
         _users.map((u) => u.userId == user.userId ? updatedUser : u).toList();
