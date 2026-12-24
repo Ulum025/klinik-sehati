@@ -483,29 +483,54 @@ class _AdminAntreanScreenState extends State<AdminAntreanScreen> {
         }).toList();
 
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Antrean admin'),
-            actions: [
-              IconButton(
-                tooltip: 'Filter poli, dokter, tanggal',
-                icon: const Icon(Icons.filter_list_rounded),
-                onPressed: _openFilterDialog,
-              ),
-            ],
-          ),
+          backgroundColor: SehatiColors.ivory,
           body: Column(
             children: [
-              if (_filterPoliId != null ||
-                  _filterDokterId != null ||
-                  _filterDate != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: InfoBanner(
-                    icon: Icons.filter_alt_outlined,
-                    text:
-                        'Filter aktif · ${list.length} antrean ditampilkan.',
-                  ),
+              SehatiAppHeader(
+                onBack: () => Navigator.pop(context),
+                trailingActionLabel: 'Filter',
+                onTrailingAction: _openFilterDialog,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Antrean admin', style: SehatiTheme.pageTitle),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${widget.controller.currentUser?.nama ?? 'Rani'} · Admin Klinik Sehati',
+                      style: SehatiTheme.caption,
+                    ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: SehatiColors.softMint,
+                      borderRadius:
+                          BorderRadius.circular(SehatiTheme.radiusControl),
+                      child: InkWell(
+                        borderRadius:
+                            BorderRadius.circular(SehatiTheme.radiusControl),
+                        onTap: _openFilterDialog,
+                        child: Container(
+                          height: 46,
+                          alignment: Alignment.center,
+                          child: Text(
+                            (_filterPoliId != null ||
+                                    _filterDokterId != null ||
+                                    _filterDate != null)
+                                ? 'Filter aktif · ${list.length} antrean'
+                                : 'Filter poli, dokter, tanggal',
+                            style: SehatiTheme.label.copyWith(
+                              color: SehatiColors.leafGreen,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+              ),
               Expanded(
                 child: list.isEmpty
                     ? EmptyStateView(
@@ -521,7 +546,7 @@ class _AdminAntreanScreenState extends State<AdminAntreanScreen> {
                         }),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                         itemCount: list.length,
                         itemBuilder: (context, i) {
                           final r = list[i];
@@ -534,59 +559,56 @@ class _AdminAntreanScreenState extends State<AdminAntreanScreen> {
                               constraints: const BoxConstraints(
                                   maxWidth: SehatiTheme.maxContentWidth),
                               child: Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
+                                padding: const EdgeInsets.only(bottom: 14),
                                 child: Card(
                                   child: Padding(
-                                    padding: const EdgeInsets.all(14),
+                                    padding: const EdgeInsets.all(16),
                                     child: Column(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 8),
-                                              decoration: BoxDecoration(
-                                                color: SehatiColors.softMint,
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                              child: Text(
-                                                r.nomorAntrean,
-                                                style: SehatiTheme.bodyStrong
-                                                    .copyWith(
-                                                        color: SehatiColors
-                                                            .leafGreen),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(pasien?.nama ?? '-',
-                                                      style: SehatiTheme
-                                                          .bodyStrong),
-                                                  Text(
-                                                    '${poli?.nama ?? '-'} · ${doc?.nama ?? '-'} · ${r.jam}',
-                                                    style: SehatiTheme.caption,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            StatusBadge.antrean(r.status),
-                                          ],
+                                        Text('Nomor',
+                                            style: SehatiTheme.caption),
+                                        Text(
+                                          r.nomorAntrean,
+                                          style: SehatiTheme.pageTitle.copyWith(
+                                            fontSize: 30,
+                                            height: 1.15,
+                                            color: SehatiColors.forestInk,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        KeyValueRow(
+                                          label: 'Pasien',
+                                          value: pasien?.nama ?? '-',
+                                        ),
+                                        KeyValueRow(
+                                          label: 'Poli / dokter',
+                                          value:
+                                              '${poli?.nama ?? '-'} · ${doc?.nama ?? '-'}',
+                                        ),
+                                        KeyValueRow(
+                                          label: 'Jadwal',
+                                          value: r.jam,
+                                        ),
+                                        KeyValueRow(
+                                          label: 'Status',
+                                          value: r.status.label,
+                                          valueColor:
+                                              r.status == AntreanStatus.selesai
+                                                  ? SehatiColors.leafGreen
+                                                  : r.status ==
+                                                          AntreanStatus
+                                                              .dipanggil
+                                                      ? SehatiColors.warningFg
+                                                      : SehatiColors.infoFg,
                                         ),
                                         if (r.status.next != null) ...[
                                           const SizedBox(height: 12),
                                           FilledButton(
                                             style: FilledButton.styleFrom(
                                               minimumSize:
-                                                  const Size.fromHeight(44),
+                                                  const Size.fromHeight(48),
                                             ),
                                             onPressed: () async {
                                               final res = await widget
@@ -599,14 +621,8 @@ class _AdminAntreanScreenState extends State<AdminAntreanScreen> {
                                                   isError: !res.isOk);
                                             },
                                             child: Text(
-                                              '${r.status.actionLabel} → ${r.status.next!.label}',
-                                            ),
-                                          ),
-                                        ] else ...[
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            'Pemeriksaan selesai · ${r.penjamin.shortLabel}',
-                                            style: SehatiTheme.caption,
+                                                r.status.actionLabel ??
+                                                    'Lanjutkan'),
                                           ),
                                         ],
                                       ],

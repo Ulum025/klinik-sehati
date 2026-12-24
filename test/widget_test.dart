@@ -221,7 +221,8 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Transaksi per status'), findsOneWidget);
+    expect(find.text('Status reservasi'), findsOneWidget);
+    expect(find.text('Kelola klinik'), findsOneWidget);
     for (final tab in ['Dokter', 'Jadwal', 'Reservasi', 'Lainnya', 'Beranda']) {
       await tester.tap(find.text(tab).last);
       await tester.pump();

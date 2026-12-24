@@ -8,7 +8,7 @@ import '../../widgets/sehati_widgets.dart';
 import 'antrean_screen.dart';
 import 'pembayaran_screen.dart';
 
-/// P23 · Profil pasien, P24 · Ubah profil, P37 · Pengaturan, P25 · Bantuan.
+/// P23 · Profil pasien persis Figma (`Pasien / 23 / Profil pasien`, node 2111:7656).
 class ProfilPasienScreen extends StatelessWidget {
   const ProfilPasienScreen({
     super.key,
@@ -32,47 +32,64 @@ class ProfilPasienScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text('Profil saya', style: SehatiTheme.pageTitle),
+            const SizedBox(height: 4),
+            Text(
+              'Kelola informasi dan preferensi Anda.',
+              style: SehatiTheme.body.copyWith(fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+
+            // Kartu profil dengan foto Subiartini asli dari Figma
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: SehatiColors.softMint,
-                      foregroundColor: SehatiColors.leafGreen,
-                      child: Text(
-                        (user?.nama ?? 'P').substring(0, 1).toUpperCase(),
-                        style: SehatiTheme.pageTitle
-                            .copyWith(color: SehatiColors.leafGreen),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(user?.nama ?? '-',
-                              style: SehatiTheme.sectionTitle),
-                          Text(
-                            profile != null
-                                ? 'No. ${profile.nomorRm}'
-                                : 'Pasien Klinik Sehati',
-                            style: SehatiTheme.label.copyWith(
-                              color: SehatiColors.leafGreen,
-                              fontSize: 12.5,
-                            ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SehatiUserAvatar(
+                          nama: user?.nama ?? 'Pasien',
+                          size: 62,
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(user?.nama ?? '-',
+                                  style: SehatiTheme.sectionTitle),
+                              const SizedBox(height: 2),
+                              Text(
+                                profile != null
+                                    ? 'No. ${profile.nomorRm}'
+                                    : 'Pasien Klinik Sehati',
+                                style: SehatiTheme.caption.copyWith(
+                                  color: SehatiColors.forestInk,
+                                ),
+                              ),
+                              if (profile?.tanggalLahir != null)
+                                Text(
+                                  '${SehatiFormat.ageYears(profile!.tanggalLahir)} tahun : ${profile.jenisKelamin}',
+                                  style: SehatiTheme.caption.copyWith(
+                                    color: SehatiColors.slateGreen,
+                                  ),
+                                ),
+                            ],
                           ),
-                          Text(user?.email ?? '-', style: SehatiTheme.caption),
-                          Text(user?.telepon ?? '-',
-                              style: SehatiTheme.caption),
-                          if (profile?.tanggalLahir != null)
-                            Text(
-                              '${SehatiFormat.ageYears(profile!.tanggalLahir)} tahun · ${profile.jenisKelamin}',
-                              style: SehatiTheme.caption,
-                            ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      user?.telepon ?? '-',
+                      style: SehatiTheme.body.copyWith(fontSize: 13.5),
+                    ),
+                    Text(
+                      user?.email ?? '-',
+                      style: SehatiTheme.body.copyWith(fontSize: 13.5),
                     ),
                   ],
                 ),
@@ -81,91 +98,79 @@ class ProfilPasienScreen extends StatelessWidget {
             const SizedBox(height: 18),
             Text('AKUN', style: SehatiTheme.eyebrow),
             const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  SehatiMenuTile(
-                    icon: Icons.edit_outlined,
-                    title: 'Ubah data pribadi',
-                    subtitle: 'Nama, kontak, dan alamat',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            UbahProfilPasienScreen(controller: controller),
-                      ),
-                    ),
-                  ),
-                  const Divider(),
-                  SehatiMenuTile(
-                    icon: Icons.history_rounded,
-                    title: 'Riwayat kunjungan',
-                    subtitle: 'Catatan kunjungan Anda',
-                    onTap: onOpenRiwayat,
-                  ),
-                  const Divider(),
-                  SehatiMenuTile(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Tagihan saya',
-                    subtitle: 'Lihat rincian & status pembayaran',
-                    trailingBadge: billCount > 0
-                        ? StatusBadge.warning('$billCount')
-                        : null,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            DaftarTagihanPasienScreen(controller: controller),
-                      ),
-                    ),
-                  ),
-                  const Divider(),
-                  SehatiMenuTile(
-                    icon: Icons.notifications_active_outlined,
-                    title: 'Pengingat kunjungan',
-                    subtitle: 'Jadwal dan pengingat lokal perangkat',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            PengingatKunjunganScreen(controller: controller),
-                      ),
-                    ),
-                  ),
-                ],
+            _ProfileCardTile(
+              icon: Icons.person_outline_rounded,
+              title: 'Ubah data pribadi',
+              subtitle: 'Nama, kontak, dan alamat',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      UbahProfilPasienScreen(controller: controller),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _ProfileCardTile(
+              icon: Icons.history_rounded,
+              title: 'Riwayat kunjungan',
+              subtitle: 'Catatan kunjungan Anda',
+              onTap: onOpenRiwayat,
+            ),
+            const SizedBox(height: 10),
+            _ProfileCardTile(
+              icon: Icons.calendar_today_outlined,
+              title: 'Pengingat kunjungan',
+              subtitle: 'Jadwal dan pengingat berobat',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      PengingatKunjunganScreen(controller: controller),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _ProfileCardTile(
+              icon: Icons.receipt_long_outlined,
+              title: 'Tagihan saya',
+              subtitle: 'Lihat rincian & status pembayaran',
+              trailingBadge:
+                  billCount > 0 ? StatusBadge.warning('$billCount') : null,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      DaftarTagihanPasienScreen(controller: controller),
+                ),
               ),
             ),
             const SizedBox(height: 18),
             Text('PREFERENSI & BANTUAN', style: SehatiTheme.eyebrow),
             const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  SehatiMenuTile(
-                    icon: Icons.settings_outlined,
-                    title: 'Pengaturan',
-                    subtitle: 'Preferensi akun & info database SQLite',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            PengaturanPasienScreen(controller: controller),
-                      ),
-                    ),
-                  ),
-                  const Divider(),
-                  SehatiMenuTile(
-                    icon: Icons.help_outline_rounded,
-                    title: 'Bantuan dan kontak',
-                    subtitle: 'Hubungi Klinik Sehati',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const BantuanKlinikScreen(),
-                      ),
-                    ),
-                  ),
-                ],
+            _ProfileCardTile(
+              icon: Icons.settings_outlined,
+              title: 'Pengaturan',
+              subtitle: 'Preferensi akun dan pengingat',
+              showChevron: true,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      PengaturanPasienScreen(controller: controller),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _ProfileCardTile(
+              icon: Icons.mail_outline_rounded,
+              title: 'Bantuan dan kontak',
+              subtitle: 'Hubungi Klinik Sehati',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BantuanKlinikScreen(),
+                ),
               ),
             ),
             const SizedBox(height: 18),
@@ -195,6 +200,74 @@ class ProfilPasienScreen extends StatelessWidget {
   }
 }
 
+class _ProfileCardTile extends StatelessWidget {
+  const _ProfileCardTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailingBadge,
+    this.showChevron = false,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailingBadge;
+  final bool showChevron;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: SehatiColors.softMint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 22, color: SehatiColors.leafGreen),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: SehatiTheme.bodyStrong),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: SehatiTheme.caption.copyWith(
+                        color: SehatiColors.forestInk,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailingBadge != null) ...[
+                trailingBadge!,
+                const SizedBox(width: 6),
+              ],
+              if (showChevron)
+                const Icon(Icons.chevron_right_rounded,
+                    color: SehatiColors.forestInk),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class DaftarTagihanPasienScreen extends StatelessWidget {
   const DaftarTagihanPasienScreen({super.key, required this.controller});
 
@@ -207,63 +280,73 @@ class DaftarTagihanPasienScreen extends StatelessWidget {
       builder: (context, _) {
         final bills = controller.myTagihan;
         return Scaffold(
-          appBar: AppBar(title: const Text('Tagihan saya')),
-          body: bills.isEmpty
-              ? const EmptyStateView(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'Belum ada tagihan',
-                  message:
-                      'Tagihan pasien Umum terbit otomatis setelah pemeriksaan selesai.',
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: bills.length,
-                  itemBuilder: (context, i) {
-                    final b = bills[i];
-                    return Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                            maxWidth: SehatiTheme.maxContentWidth),
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Card(
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.all(14),
-                              leading: const Icon(Icons.receipt_long_rounded,
-                                  color: SehatiColors.leafGreen),
-                              title: Text(b.nomorTagihan,
-                                  style: SehatiTheme.bodyStrong),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    b.total == 0
-                                        ? 'Ditanggung BPJS (Rp0)'
-                                        : 'Total: ${SehatiFormat.rupiah(b.total)}',
-                                    style: SehatiTheme.caption,
-                                  ),
-                                  const SizedBox(height: 5),
-                                  StatusBadge.pembayaran(b.statusBayar),
-                                ],
-                              ),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => DetailTagihanScreen(
-                                    controller: controller,
-                                    reservasiId: b.reservasiId,
+          backgroundColor: SehatiColors.ivory,
+          body: Column(
+            children: [
+              SehatiAppHeader(onBack: () => Navigator.pop(context)),
+              Expanded(
+                child: bills.isEmpty
+                    ? const EmptyStateView(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'Belum ada tagihan',
+                        message:
+                            'Tagihan pasien Umum terbit otomatis setelah pemeriksaan selesai.',
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                        itemCount: bills.length,
+                        itemBuilder: (context, i) {
+                          final b = bills[i];
+                          return Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                  maxWidth: SehatiTheme.maxContentWidth),
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Card(
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.all(14),
+                                    leading: const Icon(
+                                        Icons.receipt_long_rounded,
+                                        color: SehatiColors.leafGreen),
+                                    title: Text(b.nomorTagihan,
+                                        style: SehatiTheme.bodyStrong),
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          b.total == 0
+                                              ? 'Ditanggung BPJS (Rp0)'
+                                              : 'Total: ${SehatiFormat.rupiah(b.total)}',
+                                          style: SehatiTheme.caption,
+                                        ),
+                                        const SizedBox(height: 5),
+                                        StatusBadge.pembayaran(b.statusBayar),
+                                      ],
+                                    ),
+                                    trailing:
+                                        const Icon(Icons.chevron_right_rounded),
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => DetailTagihanScreen(
+                                          controller: controller,
+                                          reservasiId: b.reservasiId,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -324,92 +407,109 @@ class _UbahProfilPasienScreenState extends State<UbahProfilPasienScreen> {
   Widget build(BuildContext context) {
     final p = widget.controller.currentPasienProfile;
     return Scaffold(
-      appBar: AppBar(title: const Text('Ubah data pribadi')),
-      body: SingleChildScrollView(
-        child: ResponsiveBody(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Form(
-                key: _formKey,
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(onBack: () => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResponsiveBody(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SehatiFormField(
-                      label: 'Nama lengkap',
-                      requiredField: true,
-                      child: TextFormField(
-                        controller: _namaCtrl,
-                        decoration:
-                            const InputDecoration(hintText: 'Nama lengkap'),
-                        validator: (v) => (v == null || v.trim().length < 3)
-                            ? 'Minimal 3 karakter'
-                            : null,
-                      ),
-                    ),
+                    Text('Ubah data pribadi', style: SehatiTheme.pageTitle),
                     const SizedBox(height: 14),
-                    SehatiFormField(
-                      label: 'Nomor rekam medis',
-                      helperText: 'Nomor rekam medis bersifat permanen.',
-                      child: TextFormField(
-                        initialValue: p?.nomorRm ?? '-',
-                        enabled: false,
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SehatiFormField(
+                                label: 'Nama lengkap',
+                                requiredField: true,
+                                child: TextFormField(
+                                  controller: _namaCtrl,
+                                  decoration: const InputDecoration(
+                                      hintText: 'Nama lengkap'),
+                                  validator: (v) =>
+                                      (v == null || v.trim().length < 3)
+                                          ? 'Minimal 3 karakter'
+                                          : null,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              SehatiFormField(
+                                label: 'Nomor rekam medis',
+                                helperText:
+                                    'Nomor rekam medis bersifat permanen.',
+                                child: TextFormField(
+                                  initialValue: p?.nomorRm ?? '-',
+                                  enabled: false,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              SehatiFormField(
+                                label: 'Nomor ponsel',
+                                requiredField: true,
+                                child: TextFormField(
+                                  controller: _hpCtrl,
+                                  keyboardType: TextInputType.phone,
+                                  decoration: const InputDecoration(
+                                      hintText: '0812 3456 7890'),
+                                  validator: (v) {
+                                    final digits = (v ?? '')
+                                        .replaceAll(RegExp(r'\D'), '');
+                                    if (digits.length < 9) {
+                                      return 'Nomor ponsel tidak valid';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              SehatiFormField(
+                                label: 'Alamat surel',
+                                requiredField: true,
+                                child: TextFormField(
+                                  controller: _emailCtrl,
+                                  keyboardType: TextInputType.emailAddress,
+                                  decoration: const InputDecoration(
+                                      hintText: 'nama@gmail.com'),
+                                  validator: (v) =>
+                                      (v == null || !v.contains('@'))
+                                          ? 'Format surel belum valid'
+                                          : null,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              SehatiFormField(
+                                label: 'Alamat',
+                                child: TextFormField(
+                                  controller: _alamatCtrl,
+                                  maxLines: 2,
+                                  decoration: const InputDecoration(
+                                      hintText: 'Jl. Melati No. 12, Solo'),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              FilledButton(
+                                onPressed: _save,
+                                child: const Text('Simpan perubahan'),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    SehatiFormField(
-                      label: 'Nomor ponsel',
-                      requiredField: true,
-                      child: TextFormField(
-                        controller: _hpCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration:
-                            const InputDecoration(hintText: '0812 3456 7890'),
-                        validator: (v) {
-                          final digits =
-                              (v ?? '').replaceAll(RegExp(r'\D'), '');
-                          if (digits.length < 9) {
-                            return 'Nomor ponsel tidak valid';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SehatiFormField(
-                      label: 'Alamat surel',
-                      requiredField: true,
-                      child: TextFormField(
-                        controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration:
-                            const InputDecoration(hintText: 'nama@gmail.com'),
-                        validator: (v) => (v == null || !v.contains('@'))
-                            ? 'Format surel belum valid'
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    SehatiFormField(
-                      label: 'Alamat',
-                      child: TextFormField(
-                        controller: _alamatCtrl,
-                        maxLines: 2,
-                        decoration: const InputDecoration(
-                            hintText: 'Jl. Melati No. 12, Solo'),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    FilledButton(
-                      onPressed: _save,
-                      child: const Text('Simpan perubahan'),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -428,84 +528,94 @@ class PengaturanPasienScreen extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         return Scaffold(
-          appBar: AppBar(title: const Text('Pengaturan')),
-          body: SingleChildScrollView(
-            child: ResponsiveBody(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
+          backgroundColor: SehatiColors.ivory,
+          body: Column(
+            children: [
+              SehatiAppHeader(onBack: () => Navigator.pop(context)),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: ResponsiveBody(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SehatiMenuTile(
-                          icon: Icons.person_outline,
-                          title: 'Data akun',
-                          subtitle:
-                              '${controller.currentUser?.nama ?? '-'} · ${p?.nomorRm ?? '-'}',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => UbahProfilPasienScreen(
-                                  controller: controller),
-                            ),
+                        Text('Pengaturan', style: SehatiTheme.pageTitle),
+                        const SizedBox(height: 14),
+                        Card(
+                          child: Column(
+                            children: [
+                              SehatiMenuTile(
+                                icon: Icons.person_outline,
+                                title: 'Data akun',
+                                subtitle:
+                                    '${controller.currentUser?.nama ?? '-'} · ${p?.nomorRm ?? '-'}',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => UbahProfilPasienScreen(
+                                        controller: controller),
+                                  ),
+                                ),
+                              ),
+                              const Divider(),
+                              SehatiMenuTile(
+                                icon: Icons.notifications_outlined,
+                                title: 'Pengingat kunjungan',
+                                subtitle: 'Atur pengingat jadwal di perangkat',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PengingatKunjunganScreen(
+                                        controller: controller),
+                                  ),
+                                ),
+                              ),
+                              const Divider(),
+                              SehatiMenuTile(
+                                icon: Icons.info_outline_rounded,
+                                title: 'Bantuan dan privasi',
+                                subtitle: 'Informasi layanan Klinik Sehati',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const BantuanKlinikScreen(),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const Divider(),
-                        SehatiMenuTile(
-                          icon: Icons.notifications_outlined,
-                          title: 'Pengingat kunjungan',
-                          subtitle: 'Atur pengingat jadwal di perangkat',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PengingatKunjunganScreen(
-                                  controller: controller),
-                            ),
-                          ),
+                        const SizedBox(height: 14),
+                        InfoBanner(
+                          icon: Icons.storage_rounded,
+                          text:
+                              'Penyimpanan aktif: ${controller.storageModeLabel}',
                         ),
-                        const Divider(),
-                        SehatiMenuTile(
-                          icon: Icons.info_outline_rounded,
-                          title: 'Bantuan dan privasi',
-                          subtitle: 'Informasi layanan Klinik Sehati',
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const BantuanKlinikScreen(),
-                            ),
-                          ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final ok = await showSehatiConfirmDialog(
+                              context: context,
+                              title: 'Pulihkan data demo?',
+                              message:
+                                  'Seluruh tabel SQLite akan dikembalikan ke data contoh awal Klinik Sehati.',
+                              confirmLabel: 'Pulihkan',
+                              destructive: true,
+                            );
+                            if (!ok || !context.mounted) return;
+                            final res = await controller.resetDemoData();
+                            if (!context.mounted) return;
+                            showSehatiSnackBar(context, res.message,
+                                isError: !res.isOk);
+                          },
+                          icon: const Icon(Icons.restore_rounded),
+                          label: const Text('Reset data demo SQLite'),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  InfoBanner(
-                    icon: Icons.storage_rounded,
-                    text: 'Penyimpanan aktif: ${controller.storageModeLabel}',
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final ok = await showSehatiConfirmDialog(
-                        context: context,
-                        title: 'Pulihkan data demo?',
-                        message:
-                            'Seluruh tabel SQLite akan dikembalikan ke data contoh awal Klinik Sehati.',
-                        confirmLabel: 'Pulihkan',
-                        destructive: true,
-                      );
-                      if (!ok || !context.mounted) return;
-                      final res = await controller.resetDemoData();
-                      if (!context.mounted) return;
-                      showSehatiSnackBar(context, res.message,
-                          isError: !res.isOk);
-                    },
-                    icon: const Icon(Icons.restore_rounded),
-                    label: const Text('Reset data demo SQLite'),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         );
       },
@@ -520,45 +630,53 @@ class BantuanKlinikScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Bantuan')),
-      body: SingleChildScrollView(
-        child: ResponsiveBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Ada yang bisa dibantu?', style: SehatiTheme.pageTitle),
-              Text('Tim kami siap mendampingi Anda.',
-                  style: SehatiTheme.caption),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    children: const [
-                      KeyValueRow(
-                          label: 'Telepon klinik',
-                          value: AppConfig.clinicPhone),
-                      KeyValueRow(
-                          label: 'Kunjungi klinik',
-                          value: AppConfig.clinicAddress),
-                      KeyValueRow(
-                          label: 'Jam operasional',
-                          value: AppConfig.clinicHours),
-                    ],
-                  ),
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(onBack: () => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResponsiveBody(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Ada yang bisa dibantu?',
+                        style: SehatiTheme.pageTitle),
+                    Text('Tim kami siap mendampingi Anda.',
+                        style: SehatiTheme.caption),
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          children: const [
+                            KeyValueRow(
+                                label: 'Telepon klinik',
+                                value: AppConfig.clinicPhone),
+                            KeyValueRow(
+                                label: 'Kunjungi klinik',
+                                value: AppConfig.clinicAddress),
+                            KeyValueRow(
+                                label: 'Jam operasional',
+                                value: AppConfig.clinicHours),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const InfoBanner(
+                      icon: Icons.emergency_outlined,
+                      text:
+                          'Kondisi gawat darurat? Segera hubungi ${AppConfig.emergencyNumber}.',
+                      foreground: SehatiColors.errorFg,
+                      background: SehatiColors.errorBg,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 14),
-              const InfoBanner(
-                icon: Icons.emergency_outlined,
-                text:
-                    'Kondisi gawat darurat? Segera hubungi ${AppConfig.emergencyNumber}.',
-                foreground: SehatiColors.errorFg,
-                background: SehatiColors.errorBg,
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

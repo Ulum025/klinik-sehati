@@ -237,21 +237,24 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                     children: [
                       Text('RESERVASI : $_step DARI 6',
                           style: SehatiTheme.eyebrow),
-                      const SizedBox(height: 5),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween<double>(begin: 0, end: _step / 6),
-                          duration: const Duration(milliseconds: 350),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, value, _) =>
-                              LinearProgressIndicator(
-                            value: value,
-                            minHeight: 7,
-                            backgroundColor: SehatiColors.softMint,
-                            color: SehatiColors.leafGreen,
-                          ),
-                        ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: List.generate(6, (i) {
+                          final active = i < _step;
+                          return Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 280),
+                              margin: EdgeInsets.only(right: i == 5 ? 0 : 6),
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? SehatiColors.leafGreen
+                                    : SehatiColors.softMint,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                            ),
+                          );
+                        }),
                       ),
                     ],
                   ),
@@ -527,17 +530,55 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
         ...widget.controller.poliList.map(
           (p) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _ChoiceCard(
-              icon: Icons.local_hospital_outlined,
-              title: p.nama,
-              subtitle: '${p.deskripsi} · Kode ${p.kodeAntrian}-001',
-              selected: _poliId == p.poliId,
-              onTap: () => setState(() {
-                _poliId = p.poliId;
-                _selectedDokter = null;
-                _selectedJadwal = null;
-                _step = 3;
-              }),
+            child: Card(
+              color: _poliId == p.poliId
+                  ? SehatiColors.softMint
+                  : SehatiColors.warmWhite,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+                onTap: () => setState(() {
+                  _poliId = p.poliId;
+                  _selectedDokter = null;
+                  _selectedJadwal = null;
+                  _step = 3;
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: SehatiColors.softMint,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: SehatiPoliIcon(
+                          kodeAntrian: p.kodeAntrian,
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.nama, style: SehatiTheme.bodyStrong),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${p.deskripsi} · Kode ${p.kodeAntrian}-001',
+                              style: SehatiTheme.caption,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded,
+                          color: SehatiColors.forestInk),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -559,11 +600,30 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Pilih dokter', style: SehatiTheme.pageTitle),
+        const SizedBox(height: 4),
         Text(
-          'Dokter aktif pada ${widget.controller.poliById(_poliId ?? '')?.nama ?? 'poli pilihan'}.',
-          style: SehatiTheme.caption,
+          'Dokter berpengalaman, siap mendampingi.',
+          style: SehatiTheme.body.copyWith(fontSize: 14),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        if (_poliId != null) ...[
+          Container(
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: SehatiColors.softMint,
+              borderRadius: BorderRadius.circular(SehatiTheme.radiusControl),
+            ),
+            child: Text(
+              widget.controller.poliById(_poliId!)?.nama ?? 'Poli pilihan',
+              style: SehatiTheme.label.copyWith(
+                color: SehatiColors.leafGreen,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         TextField(
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search_rounded),
@@ -602,29 +662,8 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                 color: _selectedDokter?.dokterId == d.dokterId
                     ? SehatiColors.softMint
                     : SehatiColors.warmWhite,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.all(14),
-                  leading: const CircleAvatar(
-                    backgroundColor: SehatiColors.sage,
-                    foregroundColor: SehatiColors.forestInk,
-                    child: Icon(Icons.person_rounded),
-                  ),
-                  title: Text(d.nama, style: SehatiTheme.bodyStrong),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${d.spesialisasi} · ${d.pengalamanTahun} thn · ${SehatiFormat.rupiah(d.biaya)}',
-                        style: SehatiTheme.caption,
-                      ),
-                      const SizedBox(height: 6),
-                      jadwalList.isEmpty
-                          ? StatusBadge.warning('Belum ada jadwal')
-                          : StatusBadge.success(
-                              '${jadwalList.length} jadwal tersedia'),
-                    ],
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
                   onTap: () => setState(() {
                     _selectedDokter = d;
                     if (jadwalList.isNotEmpty) {
@@ -635,6 +674,54 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                     }
                     _step = 4;
                   }),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SehatiDokterAvatar(
+                          nama: d.nama,
+                          width: 52,
+                          height: 60,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(d.nama, style: SehatiTheme.bodyStrong),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${d.pengalamanTahun} tahun pengalaman · ${jadwalList.isNotEmpty ? '${jadwalList.first.jamMulai}–${jadwalList.first.jamSelesai}' : 'Belum ada jadwal'}',
+                                style: SehatiTheme.body.copyWith(
+                                  fontSize: 13,
+                                  color: SehatiColors.forestInk,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                SehatiFormat.rupiah(d.biaya),
+                                style: SehatiTheme.caption,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                jadwalList.isEmpty
+                                    ? 'Belum ada jadwal'
+                                    : 'Jadwal tersedia',
+                                style: SehatiTheme.label.copyWith(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: jadwalList.isEmpty
+                                      ? SehatiColors.warningFg
+                                      : SehatiColors.leafGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );

@@ -188,40 +188,81 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
                               ),
                             ),
                             child: Card(
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.all(14),
-                                leading: const CircleAvatar(
-                                  backgroundColor: SehatiColors.sage,
-                                  foregroundColor: SehatiColors.forestInk,
-                                  child: Icon(Icons.person_rounded),
-                                ),
-                                title:
-                                    Text(d.nama, style: SehatiTheme.bodyStrong),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      '${poli?.nama ?? '-'} · ${d.nomorSip}',
-                                      style: SehatiTheme.caption,
+                                    Row(
+                                      children: [
+                                        SehatiDokterAvatar(
+                                          nama: d.nama,
+                                          width: 56,
+                                          height: 64,
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Nama dokter',
+                                                style: SehatiTheme.caption
+                                                    .copyWith(fontSize: 12),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(d.nama,
+                                                  style:
+                                                      SehatiTheme.bodyStrong),
+                                            ],
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Hapus dokter',
+                                          icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              color: SehatiColors.errorFg),
+                                          onPressed: () =>
+                                              _deleteWithConfirm(d),
+                                        ),
+                                      ],
                                     ),
-                                    Text(
-                                      'Tarif: ${SehatiFormat.rupiah(d.biaya)} · ${d.pengalamanTahun} thn',
-                                      style: SehatiTheme.caption
-                                          .copyWith(fontSize: 12),
+                                    const SizedBox(height: 12),
+                                    KeyValueRow(
+                                      label: 'Poli',
+                                      value: poli?.nama ?? '-',
                                     ),
-                                    const SizedBox(height: 6),
-                                    d.aktif
-                                        ? StatusBadge.success('Aktif')
-                                        : StatusBadge.warning('Nonaktif'),
+                                    KeyValueRow(
+                                      label: 'Tarif',
+                                      value:
+                                          '${SehatiFormat.rupiah(d.biaya)} · ${d.pengalamanTahun} thn',
+                                    ),
+                                    KeyValueRow(
+                                      label: 'Status',
+                                      value: d.aktif ? 'Aktif' : 'Nonaktif',
+                                      valueColor: d.aktif
+                                          ? SehatiColors.leafGreen
+                                          : SehatiColors.warningFg,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      height: 44,
+                                      child: FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              SehatiColors.softMint,
+                                          foregroundColor:
+                                              SehatiColors.leafGreen,
+                                          minimumSize:
+                                              const Size.fromHeight(44),
+                                        ),
+                                        onPressed: () => _openForm(d),
+                                        child: const Text('Ubah'),
+                                      ),
+                                    ),
                                   ],
                                 ),
-                                trailing: IconButton(
-                                  tooltip: 'Hapus dokter',
-                                  icon: const Icon(Icons.delete_outline_rounded,
-                                      color: SehatiColors.errorFg),
-                                  onPressed: () => _deleteWithConfirm(d),
-                                ),
-                                onTap: () => _openForm(d),
                               ),
                             ),
                           ),

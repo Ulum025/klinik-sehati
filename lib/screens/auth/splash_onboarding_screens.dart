@@ -5,7 +5,8 @@ import '../../state/klinik_controller.dart';
 import '../../widgets/sehati_motion.dart';
 import '../../widgets/sehati_widgets.dart';
 
-/// P01–P03 · Pembuka modern dengan cincin riak bernapas & logo mengambang.
+/// P01–P03 · Pembuka persis Figma (`Pasien / 01–03 / Pembuka`):
+/// Latar ivory `#FFF8E8`, simbol hati + plester resmi yang membesar–mengecil halus.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -17,7 +18,7 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: const Duration(milliseconds: 1400),
   )..repeat(reverse: true);
 
   @override
@@ -29,101 +30,69 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              SehatiColors.ivory,
-              Color(0xFFF3F8F5),
-              SehatiColors.softMint,
-            ],
-          ),
-        ),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedBuilder(
-                  animation: _anim,
-                  builder: (context, child) {
-                    final t = Curves.easeInOut.transform(_anim.value);
-                    return SizedBox(
-                      width: 180,
-                      height: 180,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            width: 132 + t * 42,
-                            height: 132 + t * 42,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: SehatiColors.sage
-                                  .withValues(alpha: 0.22 - t * 0.08),
-                            ),
-                          ),
-                          Container(
-                            width: 108 + t * 22,
-                            height: 108 + t * 22,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: SehatiColors.softMint
-                                  .withValues(alpha: 0.85),
-                            ),
-                          ),
-                          Transform.scale(
-                            scale: 0.96 + t * 0.08,
-                            child: child,
-                          ),
-                        ],
+      backgroundColor: SehatiColors.ivory,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _anim,
+                      builder: (context, child) {
+                        final t = Curves.easeInOut.transform(_anim.value);
+                        return Transform.scale(
+                          scale: 0.94 + t * 0.14,
+                          child: child,
+                        );
+                      },
+                      child: const SehatiLogoMark(size: 132),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'Klinik Sehati',
+                      style: SehatiTheme.pageTitle.copyWith(
+                        color: SehatiColors.leafGreen,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w600,
                       ),
-                    );
-                  },
-                  child: const SehatiLogoMark(size: 88),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Lebih dekat dengan sehat.',
+                      textAlign: TextAlign.center,
+                      style: SehatiTheme.bodyStrong.copyWith(
+                        color: SehatiColors.leafGreen,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Reservasi dan antrean klinik',
+                      textAlign: TextAlign.center,
+                      style: SehatiTheme.body.copyWith(
+                        fontSize: 14,
+                        color: SehatiColors.forestInk,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  'Klinik Sehati',
-                  style: SehatiTheme.pageTitle.copyWith(
-                    color: SehatiColors.leafGreen,
-                    fontSize: 30,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Lebih dekat dengan sehat.',
-                  style: SehatiTheme.bodyStrong.copyWith(
-                    color: SehatiColors.forestInk,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Reservasi dan antrean klinik',
-                  style: SehatiTheme.caption,
-                ),
-                const SizedBox(height: 28),
-                const SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.6,
-                    color: SehatiColors.leafGreen,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// P04–P06 · Onboarding modern 3 slide dengan ilustrasi mengambang & transisi halus.
+/// P04–P06 · Onboarding 3 slide persis Figma dengan ilustrasi resmi:
+/// - `onb_perkenalan.png` (`Pasien / 04 / Perkenalan`)
+/// - `onb_reservasi.png` (`Pasien / 05 / Reservasi mudah`)
+/// - `onb_antrean.png` (`Pasien / 06 / Pantau antrean`)
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.controller});
 
@@ -139,28 +108,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _slides = [
     (
+      asset: 'assets/images/onb_perkenalan.png',
       eyebrow: 'SEHAT DIMULAI DARI SINI',
-      title: 'Kesehatan Anda, prioritas kami.',
+      title: 'Kesehatan Anda,\nprioritas kami.',
       subtitle:
-          'Temukan layanan kesehatan yang hangat untuk Anda dan keluarga di Klinik Sehati.',
-      icon: Icons.favorite_rounded,
-      accent: SehatiColors.leafGreen,
+          'Temukan layanan kesehatan yang hangat untuk Anda dan keluarga.',
     ),
     (
+      asset: 'assets/images/onb_reservasi.png',
       eyebrow: 'JANJI TEMU TANPA RIBET',
-      title: 'Pilih jadwal. Kami siap merawat.',
+      title: 'Pilih jadwal.\nKami siap merawat.',
       subtitle:
           'Tentukan poli, dokter, dan waktu kunjungan tanpa perlu datang lebih awal.',
-      icon: Icons.calendar_month_rounded,
-      accent: SehatiColors.infoFg,
     ),
     (
+      asset: 'assets/images/onb_antrean.png',
       eyebrow: 'WAKTU ANDA BERHARGA',
-      title: 'Antre lebih tenang, dari mana saja.',
+      title: 'Antre lebih tenang,\ndari mana saja.',
       subtitle:
-          'Pantau nomor antrean, atur pengingat lokal, dan datang mendekati giliran Anda.',
-      icon: Icons.notifications_active_rounded,
-      accent: SehatiColors.warningFg,
+          'Pantau nomor antrean dan datang mendekati giliran Anda.',
     ),
   ];
 
@@ -193,146 +159,146 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [SehatiColors.ivory, Color(0xFFF3F8F5)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: SehatiTheme.maxAuthWidth),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Flexible(
-                          child: SehatiWordmark(iconSize: 30, fontSize: 16),
-                        ),
-                        TextButton(
-                          onPressed: widget.controller.completeOnboarding,
-                          child: const Text('Lewati'),
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: PageView.builder(
-                        controller: _pageController,
-                        itemCount: _slides.length,
-                        onPageChanged: (i) => setState(() => _index = i),
-                        itemBuilder: (context, i) {
-                          final s = _slides[i];
-                          return Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SehatiFloat(
-                                distance: 7,
-                                child: Container(
-                                  width: 184,
-                                  height: 184,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [
-                                        SehatiColors.warmWhite,
-                                        SehatiColors.softMint,
-                                      ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(44),
-                                    border: Border.all(
-                                      color: SehatiColors.sage,
-                                      width: 2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: s.accent.withValues(alpha: 0.14),
-                                        blurRadius: 28,
-                                        offset: const Offset(0, 14),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    s.icon,
-                                    size: 82,
-                                    color: s.accent,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 36),
-                              Text(s.eyebrow, style: SehatiTheme.eyebrow),
-                              const SizedBox(height: 10),
-                              Text(
-                                s.title,
-                                textAlign: TextAlign.center,
-                                style: SehatiTheme.pageTitle,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                s.subtitle,
-                                textAlign: TextAlign.center,
-                                style: SehatiTheme.body.copyWith(
-                                  color: SehatiColors.slateGreen,
-                                ),
-                              ),
-                            ],
-                          );
-                        },
+      backgroundColor: SehatiColors.ivory,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: SehatiTheme.maxAuthWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 16, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Flexible(
+                        child: SehatiWordmark(iconSize: 33, fontSize: 19),
                       ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(_slides.length, (i) {
-                        final active = i == _index;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          width: active ? 30 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? SehatiColors.leafGreen
-                                : SehatiColors.sage,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      children: [
-                        if (_index > 0) ...[
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: _back,
-                              child: const Text('Kembali'),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                        ],
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _next,
-                            child: Text(
-                              _index == _slides.length - 1
-                                  ? 'Mulai'
-                                  : 'Berikutnya',
-                            ),
+                      TextButton(
+                        onPressed: widget.controller.completeOnboarding,
+                        child: Text(
+                          'Lewati',
+                          style: SehatiTheme.label.copyWith(
+                            color: SehatiColors.leafGreen,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: _slides.length,
+                    onPageChanged: (i) => setState(() => _index = i),
+                    itemBuilder: (context, i) {
+                      final s = _slides[i];
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 16),
+                            Center(
+                              child: SehatiFloat(
+                                distance: 5,
+                                duration: const Duration(milliseconds: 2800),
+                                child: Image.asset(
+                                  s.asset,
+                                  width: double.infinity,
+                                  height: 270,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              s.eyebrow,
+                              style: SehatiTheme.eyebrow.copyWith(
+                                fontSize: 13.5,
+                                color: SehatiColors.leafGreen,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              s.title,
+                              style: SehatiTheme.pageTitle.copyWith(
+                                fontSize: 25,
+                                height: 1.38,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              s.subtitle,
+                              style: SehatiTheme.body.copyWith(
+                                fontSize: 15.5,
+                                height: 1.5,
+                                color: SehatiColors.forestInk,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Penanda langkah rata kiri sesuai Figma
+                      Row(
+                        children: List.generate(_slides.length, (i) {
+                          final active = i == _index;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            margin: const EdgeInsets.only(right: 8),
+                            width: active ? 24 : 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? SehatiColors.leafGreen
+                                  : SehatiColors.sage,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _next,
+                        child: Text(
+                          _index == _slides.length - 1 ? 'Mulai' : 'Berikutnya',
+                        ),
+                      ),
+                      SizedBox(
+                        height: 44,
+                        child: _index > 0
+                            ? Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  onPressed: _back,
+                                  child: Text(
+                                    'Kembali',
+                                    style: SehatiTheme.label.copyWith(
+                                      color: SehatiColors.leafGreen,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),

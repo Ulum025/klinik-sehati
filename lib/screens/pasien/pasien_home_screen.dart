@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../config/app_config.dart';
 import '../../config/app_theme.dart';
@@ -10,8 +11,7 @@ import '../../widgets/sehati_widgets.dart';
 import 'pembayaran_screen.dart';
 import 'riwayat_screen.dart';
 
-/// P10 · Dashboard Pasien lengkap: informasi penting, jadwal konsultasi,
-/// reservasi, riwayat pemeriksaan, tagihan & status transaksi, layanan poli.
+/// P10 · Beranda Pasien persis Figma (`Pasien / 10 / Beranda pasien`, node 2111:6876).
 class PasienHomeScreen extends StatelessWidget {
   const PasienHomeScreen({
     super.key,
@@ -19,31 +19,31 @@ class PasienHomeScreen extends StatelessWidget {
     required this.onStartReservasi,
     required this.onOpenAntrean,
     required this.onOpenRiwayat,
+    required this.onOpenProfil,
   });
 
   final KlinikController controller;
   final void Function({String? poliId, String? dokterId}) onStartReservasi;
   final VoidCallback onOpenAntrean;
   final VoidCallback onOpenRiwayat;
-
-  IconData _iconForPoli(String kode) => switch (kode) {
-        'A' => Icons.child_care_rounded,
-        'G' => Icons.sentiment_satisfied_alt_rounded,
-        'K' => Icons.pregnant_woman_rounded,
-        _ => Icons.medical_services_rounded,
-      };
+  final VoidCallback onOpenProfil;
 
   @override
   Widget build(BuildContext context) {
     final user = controller.currentUser;
     final profile = controller.currentPasienProfile;
     final active = controller.myActiveReservasi;
-    final allHistory = controller.myReservasi;
-    final recentHistory = allHistory.take(2).toList();
     final actionableBills = controller.myActionableTagihan;
-    final allBills = controller.myTagihan;
-    final latestBill = allBills.isEmpty ? null : allBills.first;
-    final poliList = controller.poliList;
+    const poliOrder = {'U': 0, 'A': 1, 'G': 2, 'K': 3};
+    final poliList = [...controller.poliList]..sort(
+        (a, b) => (poliOrder[a.kodeAntrian] ?? 9)
+            .compareTo(poliOrder[b.kodeAntrian] ?? 9),
+      );
+    final isSubiartini =
+        (user?.nama ?? '').toLowerCase().contains('subiartini');
+    final sapaanNama = isSubiartini
+        ? 'Ibu Subiartini'
+        : SehatiFormat.firstName(user?.nama ?? 'Pasien');
 
     return RefreshIndicator(
       color: SehatiColors.leafGreen,
@@ -54,6 +54,7 @@ class PasienHomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Baris sapaan + Foto profil lingkaran kanan (persis Figma)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -62,115 +63,94 @@ class PasienHomeScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${SehatiFormat.greetingByHour()}, ${SehatiFormat.firstName(user?.nama ?? 'Pasien')}',
-                          style: SehatiTheme.pageTitle.copyWith(fontSize: 22),
+                          '${SehatiFormat.greetingByHour()}, $sapaanNama',
+                          style: SehatiTheme.bodyStrong.copyWith(
+                            fontSize: 12.5,
+                            color: SehatiColors.forestInk,
+                          ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 6),
                         Text(
-                          profile != null
-                              ? 'No. RM: ${profile.nomorRm}'
-                              : 'Kesehatan keluarga, dalam satu genggaman.',
-                          style: SehatiTheme.caption,
+                          'Kesehatan keluarga,\ndalam satu genggaman.',
+                          style: SehatiTheme.pageTitle.copyWith(
+                            fontSize: 21,
+                            height: 1.35,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  LiveSyncChip(
-                    lastUpdated: controller.lastUpdated,
-                    busy: controller.isBusy,
+                  const SizedBox(width: 12),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: onOpenProfil,
+                    child: SehatiUserAvatar(
+                      nama: user?.nama ?? 'Pasien',
+                      size: 56,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
 
-              // Hero CTA card (gradient modern + orb dekoratif halus)
+              // Hero card mint #DDF1E9 persis Figma (node 2111:6881)
               SehatiFadeSlide(
-                delayMs: 60,
+                delayMs: 40,
                 child: Container(
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        SehatiColors.leafGreenBright,
-                        SehatiColors.leafGreen,
-                        SehatiColors.leafGreenDark,
-                      ],
+                    color: SehatiColors.softMint,
+                    borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+                    border: Border.all(
+                      color: SehatiColors.sageBorder,
+                      width: 1,
                     ),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: SehatiColors.leafGreen.withValues(alpha: 0.28),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
                     child: Stack(
                       children: [
-                        Positioned(
-                          right: -28,
-                          top: -32,
-                          child: Container(
-                            width: 132,
-                            height: 132,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: SehatiColors.sage.withValues(alpha: 0.16),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          right: 26,
-                          bottom: -44,
-                          child: Container(
-                            width: 96,
-                            height: 96,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.08),
-                            ),
-                          ),
+                        // Simbol logo Sehati asli di kanan kartu hero
+                        const Positioned(
+                          right: -10,
+                          top: 16,
+                          child: SehatiLogoMark(size: 98),
                         ),
                         Padding(
-                          padding: const EdgeInsets.all(20),
+                          padding: const EdgeInsets.all(16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                AppConfig.clinicHours,
-                                style: SehatiTheme.eyebrow
-                                    .copyWith(color: SehatiColors.sage),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Lebih mudah untuk berobat.',
-                                style: SehatiTheme.sectionTitle.copyWith(
-                                  color: SehatiColors.warmWhite,
-                                  fontSize: 20,
+                              Padding(
+                                padding: const EdgeInsets.only(right: 82),
+                                child: Text(
+                                  'Lebih mudah\nuntuk berobat.',
+                                  style: SehatiTheme.sectionTitle.copyWith(
+                                    fontSize: 20,
+                                    height: 1.35,
+                                    color: SehatiColors.forestInk,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Poli umum, anak, gigi, dan kandungan. Pilih waktu terbaik Anda tanpa datang lebih awal.',
-                                style: SehatiTheme.caption
-                                    .copyWith(color: SehatiColors.softMint),
-                              ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: SehatiColors.warmWhite,
-                                  foregroundColor: SehatiColors.leafGreen,
-                                  minimumSize: const Size(0, 46),
-                                  elevation: 0,
+                              const SizedBox(height: 10),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 76),
+                                child: Text(
+                                  'Poli umum, anak, gigi, dan kandungan.\nPilih waktu terbaik Anda.',
+                                  style: SehatiTheme.body.copyWith(
+                                    fontSize: 12.5,
+                                    height: 1.48,
+                                    color: SehatiColors.forestInk,
+                                  ),
                                 ),
-                                onPressed: () => onStartReservasi(),
-                                icon: const Icon(
-                                    Icons.add_circle_outline_rounded),
-                                label: const Text('Buat reservasi'),
+                              ),
+                              const SizedBox(height: 18),
+                              SizedBox(
+                                height: 46,
+                                width: double.infinity,
+                                child: FilledButton(
+                                  onPressed: () => onStartReservasi(),
+                                  child: const Text('Buat reservasi'),
+                                ),
                               ),
                             ],
                           ),
@@ -180,336 +160,66 @@ class PasienHomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
 
-              const SizedBox(height: 14),
-
-              // Quick stats strip (Pasien)
-              Row(
-                children: [
-                  Expanded(
-                    child: MetricCard(
-                      label: 'Antrean aktif',
-                      value: '${active.length}',
-                      icon: Icons.confirmation_number_outlined,
-                      foreground: SehatiColors.infoFg,
-                      background: SehatiColors.infoBg,
-                      onTap: onOpenAntrean,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: MetricCard(
-                      label: 'Riwayat',
-                      value: '${allHistory.length}',
-                      icon: Icons.history_rounded,
-                      foreground: SehatiColors.successFg,
-                      background: SehatiColors.successBg,
-                      onTap: onOpenRiwayat,
-                    ),
-                  ),
-                ],
-              ),
-
-              // Jadwal konsultasi / Antrean aktif
-              if (active.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                SectionHeader(
-                  title: 'Jadwal konsultasi aktif',
-                  actionLabel: 'Pantau →',
-                  onAction: onOpenAntrean,
-                ),
-                const SizedBox(height: 6),
-                Builder(builder: (context) {
-                  final next = active.first;
-                  final ahead = controller.patientsAheadOf(next);
-                  return Card(
-                    color: SehatiColors.warmWhite,
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(SehatiTheme.radiusCard),
-                      side: const BorderSide(
-                          color: SehatiColors.leafGreen, width: 1.3),
-                    ),
-                    child: InkWell(
-                      borderRadius:
-                          BorderRadius.circular(SehatiTheme.radiusCard),
-                      onTap: onOpenAntrean,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    color: SehatiColors.leafGreen,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    next.nomorAntrean,
-                                    style: SehatiTheme.sectionTitle.copyWith(
-                                      color: SehatiColors.warmWhite,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        controller
-                                                .poliForReservasi(next)
-                                                ?.nama ??
-                                            '-',
-                                        style: SehatiTheme.bodyStrong,
-                                      ),
-                                      Text(
-                                        '${controller.dokterForReservasi(next)?.nama ?? '-'} · ${SehatiFormat.dateCompact(next.tanggal)}, ${next.jam}',
-                                        style: SehatiTheme.caption,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                StatusBadge.antrean(next.status),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            SehatiQueueStepper(status: next.status),
-                            const SizedBox(height: 8),
-                            Text(
-                              next.status == AntreanStatus.dipanggil
-                                  ? 'Giliran Anda dipanggil! Silakan menuju ruang periksa.'
-                                  : '$ahead pasien di depan Anda · Penjamin ${next.penjamin.label}',
-                              style: SehatiTheme.caption
-                                  .copyWith(fontWeight: FontWeight.w500),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ],
-
-              // Tagihan & Status Transaksi
-              if (latestBill != null) ...[
-                const SizedBox(height: 18),
-                SectionHeader(
-                  title: actionableBills.isNotEmpty
-                      ? 'Tagihan perlu perhatian'
-                      : 'Status transaksi terakhir',
-                  actionLabel: 'Detail →',
-                  onAction: () {
-                    final target = actionableBills.isNotEmpty
-                        ? actionableBills.first
-                        : latestBill;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => DetailTagihanScreen(
-                          controller: controller,
-                          reservasiId: target.reservasiId,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 6),
-                Builder(builder: (context) {
-                  final b = actionableBills.isNotEmpty
-                      ? actionableBills.first
-                      : latestBill;
-                  return Card(
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(14),
-                      leading: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: b.statusBayar == StatusBayar.lunas ||
-                                  b.statusBayar == StatusBayar.bpjs
-                              ? SehatiColors.successBg
-                              : b.statusBayar == StatusBayar.ditolak
-                                  ? SehatiColors.errorBg
-                                  : SehatiColors.warningBg,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.receipt_long_rounded,
-                          color: b.statusBayar == StatusBayar.lunas ||
-                                  b.statusBayar == StatusBayar.bpjs
-                              ? SehatiColors.successFg
-                              : b.statusBayar == StatusBayar.ditolak
-                                  ? SehatiColors.errorFg
-                                  : SehatiColors.warningFg,
-                        ),
-                      ),
-                      title: Text(
-                        b.nomorTagihan,
-                        style: SehatiTheme.bodyStrong,
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            b.statusBayar == StatusBayar.bpjs
-                                ? 'Ditanggung BPJS (Rp0)'
-                                : 'Total: ${SehatiFormat.rupiah(b.total)}',
-                            style: SehatiTheme.caption,
-                          ),
-                          const SizedBox(height: 5),
-                          StatusBadge.pembayaran(b.statusBayar),
-                        ],
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DetailTagihanScreen(
-                            controller: controller,
-                            reservasiId: b.reservasiId,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ],
-
-              const SizedBox(height: 18),
+              // Layanan poli — 4 kartu sejajar 1 baris persis Figma!
               SectionHeader(
                 title: 'Layanan poli',
                 actionLabel: 'Lihat semua',
-                onAction: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => TentangKlinikScreen(
-                      controller: controller,
-                      onPilihPoli: (poliId, {String? dokterId}) {
-                        Navigator.pop(context);
-                        onStartReservasi(poliId: poliId, dokterId: dokterId);
-                      },
-                    ),
-                  ),
-                ),
+                onAction: () => onStartReservasi(),
               ),
-              const SizedBox(height: 8),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: poliList.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  mainAxisExtent: 120,
-                ),
-                itemBuilder: (context, i) {
+              const SizedBox(height: 10),
+              Row(
+                children: List.generate(poliList.length, (i) {
                   final poli = poliList[i];
-                  return SehatiFadeSlide(
-                    delayMs: 120 + i * 50,
-                    child: SehatiPressScale(
-                      child: Card(
-                        child: InkWell(
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: i == 0 ? 0 : 5,
+                        right: i == poliList.length - 1 ? 0 : 5,
+                      ),
+                      child: SehatiPressScale(
+                        child: Material(
+                          color: SehatiColors.warmWhite,
                           borderRadius:
                               BorderRadius.circular(SehatiTheme.radiusCard),
-                          onTap: () => onStartReservasi(poliId: poli.poliId),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: SehatiColors.softMint,
-                                    borderRadius: BorderRadius.circular(11),
-                                  ),
-                                  child: Icon(
-                                    _iconForPoli(poli.kodeAntrian),
-                                    color: SehatiColors.leafGreen,
-                                    size: 20,
-                                  ),
+                          child: InkWell(
+                            borderRadius:
+                                BorderRadius.circular(SehatiTheme.radiusCard),
+                            onTap: () => onStartReservasi(poliId: poli.poliId),
+                            child: Container(
+                              height: 98,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 12),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                    SehatiTheme.radiusCard),
+                                border: Border.all(
+                                  color: SehatiColors.sageBorder,
+                                  width: 1,
                                 ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      poli.nama,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: SehatiTheme.bodyStrong,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: [
+                                  SehatiPoliIcon(
+                                    kodeAntrian: poli.kodeAntrian,
+                                    size: 26,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    poli.nama,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: SehatiTheme.label.copyWith(
+                                      fontSize: 10.5,
+                                      height: 1.3,
+                                      color: SehatiColors.forestInk,
                                     ),
-                                    Text(
-                                      'Kode ${poli.kodeAntrian}-001',
-                                      style: SehatiTheme.caption
-                                          .copyWith(fontSize: 12),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-
-              // Riwayat pemeriksaan terbaru
-              if (recentHistory.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                SectionHeader(
-                  title: 'Riwayat pemeriksaan',
-                  actionLabel: 'Semua →',
-                  onAction: onOpenRiwayat,
-                ),
-                const SizedBox(height: 6),
-                ...recentHistory.map((r) {
-                  final poli = controller.poliForReservasi(r);
-                  final doc = controller.dokterForReservasi(r);
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
-                      child: ListTile(
-                        leading: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: SehatiColors.softMint,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            r.nomorAntrean,
-                            style: SehatiTheme.bodyStrong.copyWith(
-                              color: SehatiColors.leafGreen,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ),
-                        title: Text(poli?.nama ?? '-',
-                            style: SehatiTheme.bodyStrong),
-                        subtitle: Text(
-                          '${doc?.nama ?? '-'} · ${SehatiFormat.dateShort(r.tanggal)}',
-                          style: SehatiTheme.caption,
-                        ),
-                        trailing: StatusBadge.antrean(r.status),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => DetailKunjunganScreen(
-                              controller: controller,
-                              reservasiId: r.reservasiId,
-                              onBuatReservasiLagi: () => onStartReservasi(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -517,15 +227,41 @@ class PasienHomeScreen extends StatelessWidget {
                     ),
                   );
                 }),
-              ],
-
-              const SizedBox(height: 14),
-              const InfoBanner(
-                icon: Icons.emergency_outlined,
-                text:
-                    'Info penting: Klinik buka ${AppConfig.clinicHours} di ${AppConfig.clinicAddress}. Gawat darurat hubungi ${AppConfig.emergencyNumber}.',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+
+              // Jam layanan bar mint persis Figma (node 2111:6886)
+              Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: SehatiColors.softMint,
+                  borderRadius:
+                      BorderRadius.circular(SehatiTheme.radiusControl),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      color: SehatiColors.leafGreen,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        AppConfig.clinicHours,
+                        style: SehatiTheme.label.copyWith(
+                          fontSize: 12.5,
+                          color: SehatiColors.forestInk,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Kartu Tentang Klinik Sehati persis Figma (node 2121:1139)
               Card(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
@@ -543,21 +279,26 @@ class PasienHomeScreen extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const SehatiLogoMark(size: 42),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Tentang Klinik Sehati',
-                                  style: SehatiTheme.bodyStrong),
-                              Text(
-                                'Profil dokter, layanan poli, fasilitas, dan kontak →',
-                                style: SehatiTheme.caption,
-                              ),
-                            ],
+                        Text('Tentang Klinik Sehati',
+                            style: SehatiTheme.sectionTitle),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Layanan kesehatan untuk seluruh keluarga.\nReservasi, pilih dokter, dan pantau antrean dalam satu aplikasi.',
+                          style: SehatiTheme.body.copyWith(
+                            fontSize: 12.5,
+                            height: 1.5,
+                            color: SehatiColors.forestInk,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Lihat informasi klinik  →',
+                          style: SehatiTheme.label.copyWith(
+                            fontSize: 12.5,
+                            color: SehatiColors.forestInk,
                           ),
                         ),
                       ],
@@ -565,6 +306,204 @@ class PasienHomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
+
+              // Ringkasan antrean aktif (dinamis, tampil bersih sesuai style Figma)
+              if (active.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                SectionHeader(
+                  title: 'Antrean aktif Anda',
+                  actionLabel: 'Pantau →',
+                  onAction: onOpenAntrean,
+                ),
+                const SizedBox(height: 6),
+                Builder(builder: (context) {
+                  final next = active.first;
+                  final poli = controller.poliForReservasi(next);
+                  final doc = controller.dokterForReservasi(next);
+                  final ahead = controller.patientsAheadOf(next);
+                  return Card(
+                    color: SehatiColors.leafGreen,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(SehatiTheme.radiusCard),
+                    ),
+                    child: InkWell(
+                      borderRadius:
+                          BorderRadius.circular(SehatiTheme.radiusCard),
+                      onTap: onOpenAntrean,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'NOMOR ANDA · ${next.status.label.toUpperCase()}',
+                                    style: SehatiTheme.eyebrow.copyWith(
+                                      color: SehatiColors.sage,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    next.nomorAntrean,
+                                    style: SehatiTheme.pageTitle.copyWith(
+                                      color: SehatiColors.warmWhite,
+                                      fontSize: 28,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${poli?.nama ?? '-'} · ${doc?.nama ?? '-'}',
+                                    style: SehatiTheme.caption.copyWith(
+                                      color: SehatiColors.softMint,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  Text(
+                                    next.status == AntreanStatus.dipanggil
+                                        ? 'Silakan menuju ruang periksa.'
+                                        : '$ahead pasien di depan · ${next.jam}',
+                                    style: SehatiTheme.caption.copyWith(
+                                      color: SehatiColors.warmWhite,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: SehatiColors.warmWhite,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+
+              // Tagihan perlu perhatian (bila ada)
+              if (actionableBills.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Builder(builder: (context) {
+                  final b = actionableBills.first;
+                  return Card(
+                    color: SehatiColors.warningBg,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(SehatiTheme.radiusCard),
+                      side: BorderSide(
+                        color: SehatiColors.warningFg.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
+                      leading: const Icon(
+                        Icons.receipt_long_rounded,
+                        color: SehatiColors.warningFg,
+                      ),
+                      title: Text(
+                        b.nomorTagihan,
+                        style: SehatiTheme.bodyStrong.copyWith(
+                          color: SehatiColors.warningFg,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${SehatiFormat.rupiah(b.total)} · ${b.statusBayar.label}',
+                        style: SehatiTheme.caption.copyWith(
+                          color: SehatiColors.warningFg,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: SehatiColors.warningFg,
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DetailTagihanScreen(
+                            controller: controller,
+                            reservasiId: b.reservasiId,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+
+              // Riwayat pemeriksaan terbaru
+              if (controller.myReservasi.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                SectionHeader(
+                  title: 'Riwayat terakhir',
+                  actionLabel: 'Semua →',
+                  onAction: onOpenRiwayat,
+                ),
+                const SizedBox(height: 6),
+                ...controller.myReservasi.take(2).map((r) {
+                  final poli = controller.poliForReservasi(r);
+                  final doc = controller.dokterForReservasi(r);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(12),
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: SehatiColors.softMint,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.center,
+                          child: SehatiPoliIcon(
+                            kodeAntrian: poli?.kodeAntrian ?? 'U',
+                            size: 22,
+                          ),
+                        ),
+                        title: Text(
+                          poli?.nama ?? '-',
+                          style: SehatiTheme.bodyStrong,
+                        ),
+                        subtitle: Text(
+                          '${SehatiFormat.dateShort(r.tanggal)} : ${doc?.nama ?? '-'}\n${r.status.label} : ${r.nomorAntrean}',
+                          style: SehatiTheme.caption.copyWith(
+                            fontSize: 12,
+                            color: SehatiColors.forestInk,
+                          ),
+                        ),
+                        isThreeLine: true,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => DetailKunjunganScreen(
+                              controller: controller,
+                              reservasiId: r.reservasiId,
+                              onBuatReservasiLagi: () => onStartReservasi(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+
+              if (profile != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'No. RM Anda: ${profile.nomorRm}',
+                  textAlign: TextAlign.center,
+                  style: SehatiTheme.caption.copyWith(fontSize: 12),
+                ),
+              ],
             ],
           ),
         ),
@@ -573,7 +512,7 @@ class PasienHomeScreen extends StatelessWidget {
   }
 }
 
-/// P36 · Tentang Klinik Sehati.
+/// P36 · Tentang Klinik Sehati persis Figma (`Pasien / 36 / Tentang Klinik`, node 2111:8161).
 class TentangKlinikScreen extends StatelessWidget {
   const TentangKlinikScreen({
     super.key,
@@ -587,140 +526,223 @@ class TentangKlinikScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tentang Klinik')),
-      body: SingleChildScrollView(
-        child: ResponsiveBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SehatiWordmark(iconSize: 40, fontSize: 20),
-              const SizedBox(height: 6),
-              Text('Klinik keluarga di Solo, Jawa Tengah.',
-                  style: SehatiTheme.caption),
-              const SizedBox(height: 16),
-              Text('Layanan untuk keluarga', style: SehatiTheme.sectionTitle),
-              const SizedBox(height: 8),
-              ...controller.poliList.map(
-                (p) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: SehatiColors.softMint,
-                        foregroundColor: SehatiColors.leafGreen,
-                        child: Text(
-                          p.kodeAntrian,
-                          style: SehatiTheme.bodyStrong
-                              .copyWith(color: SehatiColors.leafGreen),
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(onBack: () => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResponsiveBody(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Tentang Klinik', style: SehatiTheme.pageTitle),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Klinik keluarga di Solo, Jawa Tengah.',
+                      style: SehatiTheme.body.copyWith(
+                        fontSize: 14,
+                        color: SehatiColors.forestInk,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Ilustrasi Eksterior Klinik Sehati asli dari Figma!
+                    ClipRRect(
+                      borderRadius:
+                          BorderRadius.circular(SehatiTheme.radiusCard),
+                      child: Image.asset(
+                        'assets/images/klinik_eksterior.png',
+                        width: double.infinity,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Kartu Kunjungi kami (persis Figma)
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: SehatiColors.warmWhite,
+                        borderRadius:
+                            BorderRadius.circular(SehatiTheme.radiusCard),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Kunjungi kami', style: SehatiTheme.pageTitle),
+                          const SizedBox(height: 10),
+                          Text(
+                            '${AppConfig.clinicAddress}\n${AppConfig.clinicHours}\n${AppConfig.clinicPhone}\nhalo@klinikku.id',
+                            style: SehatiTheme.body.copyWith(height: 1.6),
+                          ),
+                          const SizedBox(height: 18),
+                          FilledButton(
+                            onPressed: () {
+                              showSehatiSnackBar(
+                                context,
+                                'Hubungi klinik di ${AppConfig.clinicPhone} · Darurat ${AppConfig.emergencyNumber}',
+                              );
+                            },
+                            child: const Text('Hubungi klinik'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Jadwal praktik
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Jadwal praktik',
+                                style: SehatiTheme.sectionTitle),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Senin–Sabtu\nPagi: 08.00–12.00\nSiang: 13.00–17.00',
+                              style: SehatiTheme.body.copyWith(height: 1.6),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'Periksa ketersediaan →',
+                              style: SehatiTheme.label.copyWith(
+                                color: SehatiColors.leafGreen,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      title: Text(p.nama, style: SehatiTheme.bodyStrong),
-                      subtitle: Text(p.deskripsi, style: SehatiTheme.caption),
-                      trailing: const Icon(Icons.arrow_forward_ios_rounded,
-                          size: 14),
-                      onTap: () => onPilihPoli(p.poliId),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('Dokter pilihan Anda', style: SehatiTheme.sectionTitle),
-              const SizedBox(height: 8),
-              ...controller.activeDokterList.map(
-                (d) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: SehatiColors.sage,
-                        foregroundColor: SehatiColors.forestInk,
-                        child: Icon(Icons.person_rounded),
-                      ),
-                      title: Text(d.nama, style: SehatiTheme.bodyStrong),
-                      subtitle: Text(
-                        '${controller.poliById(d.poliId)?.nama ?? ''} · ${d.pengalamanTahun} thn pengalaman',
-                        style: SehatiTheme.caption,
-                      ),
-                      trailing: TextButton(
-                        onPressed: () =>
-                            onPilihPoli(d.poliId, dokterId: d.dokterId),
-                        child: const Text('Pilih →'),
+                    const SizedBox(height: 20),
+
+                    Text('Layanan untuk keluarga',
+                        style: SehatiTheme.pageTitle),
+                    const SizedBox(height: 12),
+                    ...controller.poliList.map(
+                      (p) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Card(
+                          child: InkWell(
+                            borderRadius:
+                                BorderRadius.circular(SehatiTheme.radiusCard),
+                            onTap: () => onPilihPoli(p.poliId),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                children: [
+                                  SehatiPoliIcon(
+                                    kodeAntrian: p.kodeAntrian,
+                                    size: 28,
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(p.nama,
+                                            style: SehatiTheme.bodyStrong),
+                                        const SizedBox(height: 4),
+                                        Text(p.deskripsi,
+                                            style: SehatiTheme.caption),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('Nyaman untuk semua', style: SehatiTheme.sectionTitle),
-              const SizedBox(height: 8),
-              const Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _FacilityChip('Ruang tunggu nyaman', Icons.chair_outlined),
-                  _FacilityChip('Akses kursi roda', Icons.accessible_rounded),
-                  _FacilityChip(
-                      'Apotek & parkir luas', Icons.local_pharmacy_outlined),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text('Kunjungi kami',
-                          style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w600)),
-                      SizedBox(height: 10),
-                      KeyValueRow(
-                          label: 'Alamat', value: AppConfig.clinicAddress),
-                      KeyValueRow(
-                          label: 'Jam buka', value: AppConfig.clinicHours),
-                      KeyValueRow(
-                          label: 'Telepon', value: AppConfig.clinicPhone),
-                      SizedBox(height: 10),
-                      InfoBanner(
-                        icon: Icons.info_outline_rounded,
-                        text:
-                            'Jadwal praktik pagi 08.00–12.00 dan siang 13.00–17.00. Kondisi darurat hubungi 119.',
+                    const SizedBox(height: 16),
+
+                    Text('Dokter pilihan Anda', style: SehatiTheme.pageTitle),
+                    const SizedBox(height: 12),
+                    ...controller.activeDokterList.map(
+                      (d) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Card(
+                          child: InkWell(
+                            borderRadius:
+                                BorderRadius.circular(SehatiTheme.radiusCard),
+                            onTap: () =>
+                                onPilihPoli(d.poliId, dokterId: d.dokterId),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                children: [
+                                  SehatiDokterAvatar(nama: d.nama),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(d.nama,
+                                            style: SehatiTheme.bodyStrong),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${controller.poliById(d.poliId)?.nama ?? ''} : Lihat jadwal →',
+                                          style: SehatiTheme.caption.copyWith(
+                                            color: SehatiColors.leafGreen,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    Text(
+                      'Foto dokter merupakan ilustrasi profil.',
+                      style: SehatiTheme.caption.copyWith(fontSize: 12),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Fasilitas inklusif asli dari Figma SVG
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Nyaman untuk semua',
+                                style: SehatiTheme.sectionTitle),
+                            const SizedBox(height: 12),
+                            Center(
+                              child: SvgPicture.asset(
+                                'assets/images/fasilitas_inklusif.svg',
+                                width: 300,
+                                height: 164,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              '• Ruang tunggu nyaman\n• Akses kursi roda\n• Apotek dan parkir luas',
+                              style: SehatiTheme.body.copyWith(height: 1.7),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Ilustrasi konseptual fasilitas inklusif Klinik Sehati.',
+                              style: SehatiTheme.caption.copyWith(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FacilityChip extends StatelessWidget {
-  const _FacilityChip(this.label, this.icon);
-
-  final String label;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: SehatiColors.softMint,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: SehatiColors.leafGreen),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: SehatiTheme.label
-                .copyWith(fontSize: 12.5, color: SehatiColors.forestInk),
+            ),
           ),
         ],
       ),

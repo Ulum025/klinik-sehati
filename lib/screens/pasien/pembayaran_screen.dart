@@ -50,12 +50,16 @@ class DetailTagihanScreen extends StatelessWidget {
         final latest = attempts.isEmpty ? null : attempts.first;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Detail tagihan')),
-          body: SingleChildScrollView(
-            child: ResponsiveBody(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+          backgroundColor: SehatiColors.ivory,
+          body: Column(
+            children: [
+              SehatiAppHeader(onBack: () => Navigator.pop(context)),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: ResponsiveBody(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                   Text('PEMBAYARAN UMUM', style: SehatiTheme.eyebrow),
                   const SizedBox(height: 4),
                   Row(
@@ -241,6 +245,9 @@ class DetailTagihanScreen extends StatelessWidget {
               ),
             ),
           ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -319,28 +326,33 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Pembayaran QRIS')),
-      body: SingleChildScrollView(
-        child: ResponsiveBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('QRIS · BAYAR & UNGGAH BUKTI', style: SehatiTheme.eyebrow),
-              const SizedBox(height: 4),
-              Text(
-                SehatiFormat.rupiah(widget.tagihan.total),
-                style: SehatiTheme.pageTitle.copyWith(
-                  color: SehatiColors.leafGreen,
-                  fontSize: 30,
-                ),
-              ),
-              Text(
-                'Bayar melalui aplikasi pembayaran di luar Klinik Sehati, lalu unggah screenshot buktinya.',
-                style: SehatiTheme.caption,
-              ),
-              const SizedBox(height: 16),
-              SimulatedQrisCard(nomorTagihan: widget.tagihan.nomorTagihan),
-              const SizedBox(height: 16),
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(onBack: () => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResponsiveBody(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('QRIS · BAYAR & UNGGAH BUKTI',
+                        style: SehatiTheme.eyebrow),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pembayaran QRIS',
+                      style: SehatiTheme.pageTitle,
+                    ),
+                    Text(
+                      'Bayar melalui aplikasi pembayaran di luar Klinik Sehati, lalu unggah screenshot buktinya.',
+                      style: SehatiTheme.caption,
+                    ),
+                    const SizedBox(height: 16),
+                    SimulatedQrisCard(
+                      nomorTagihan: widget.tagihan.nomorTagihan,
+                      total: widget.tagihan.total,
+                    ),
+                    const SizedBox(height: 16),
               if (_selectedName != null) ...[
                 Text('Pratinjau bukti QRIS', style: SehatiTheme.sectionTitle),
                 const SizedBox(height: 8),
@@ -390,6 +402,9 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
             ],
           ),
         ),
+      ),
+          ),
+        ],
       ),
     );
   }

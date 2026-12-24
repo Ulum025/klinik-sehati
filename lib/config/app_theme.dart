@@ -2,21 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Palet warna & tipografi aksesibel resmi Klinik Sehati dari Figma
-/// (node 2424:1494 · Palet warna & tipografi aksesibel).
+/// (node 2111:6454 & 2424:1494 · Identitas Klinik Sehati & design system).
 class SehatiColors {
-  // Palet dasar
+  // Palet dasar persis Figma
   static const Color ivory = Color(0xFFFFF8E8); // Latar utama hangat
   static const Color warmWhite = Color(0xFFFFFEFA); // Kartu, input, dialog
   static const Color leafGreen = Color(0xFF17645B); // Tombol utama & navigasi
-  static const Color leafGreenDark = Color(0xFF0E4942); // Gradient & pressed
-  static const Color leafGreenBright = Color(0xFF1F7F73); // Highlight modern
-  static const Color softMint = Color(0xFFDDF1E9); // Pilihan aktif & sukses
+  static const Color leafGreenDark = Color(0xFF0E4942); // Pressed state
+  static const Color softMint = Color(0xFFDDF1E9); // Pilihan aktif & hero card
   static const Color sage = Color(0xFFA8D8CC); // Aksen logo & ilustrasi
-  static const Color forestInk = Color(0xFF18332F); // Judul & isi utama (12.8:1)
+  static const Color forestInk = Color(0xFF18332F); // Judul & isi utama
   static const Color slateGreen = Color(0xFF48665E); // Teks pendukung
-  static const Color sageBorder = Color(0xFF768E84); // Batas input & kontrol
+  static const Color sageBorder = Color(0xFF768E84); // Garis kartu & kontrol
   static const Color softDivider = Color(0xFFE6E1D3); // Garis pemisah halus
-  static const Color cardShadow = Color(0x1417645B); // Bayangan ambient emerald
 
   // Status semantik (selalu dipasangkan dengan ikon + teks)
   static const Color infoFg = Color(0xFF245C85);
@@ -35,6 +33,7 @@ class SehatiColors {
 class SehatiTheme {
   static const double radiusCard = 16;
   static const double radiusControl = 12;
+  static const double radiusNav = 28;
   static const double spaceXs = 8;
   static const double spaceMd = 16;
   static const double spaceLg = 24;
@@ -57,7 +56,7 @@ class SehatiTheme {
     );
   }
 
-  // Skala tipografi Figma (node 2424:1498)
+  // Skala tipografi Figma (24 / 18 / 16 / 14 px)
   static TextStyle get pageTitle => _poppins(
         fontSize: 24,
         fontWeight: FontWeight.w600,
@@ -85,28 +84,28 @@ class SehatiTheme {
   static TextStyle get label => _poppins(
         fontSize: 14,
         fontWeight: FontWeight.w500,
-        height: 20,
+        height: 22,
       );
 
   static TextStyle get button => _poppins(
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
-        height: 20,
+        height: 22,
       );
 
   static TextStyle get caption => _poppins(
         fontSize: 13,
         fontWeight: FontWeight.w400,
-        height: 19,
+        height: 20,
         color: SehatiColors.slateGreen,
       );
 
   static TextStyle get eyebrow => _poppins(
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w600,
-        height: 16,
+        height: 18,
         color: SehatiColors.leafGreen,
-        letterSpacing: 1.0,
+        letterSpacing: 0.4,
       );
 
   static ThemeData build() {
@@ -142,20 +141,19 @@ class SehatiTheme {
         backgroundColor: SehatiColors.ivory,
         foregroundColor: SehatiColors.forestInk,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: sectionTitle,
       ),
       cardTheme: CardThemeData(
         color: SehatiColors.warmWhite,
-        elevation: 1.5,
-        shadowColor: SehatiColors.cardShadow,
+        elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusCard),
-          side: BorderSide(
-            color: SehatiColors.softDivider.withValues(alpha: 0.9),
+          side: const BorderSide(
+            color: SehatiColors.sageBorder,
             width: 1,
           ),
         ),
@@ -163,17 +161,19 @@ class SehatiTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: SehatiColors.warmWhite,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
         labelStyle: label.copyWith(color: SehatiColors.slateGreen),
         hintStyle: body.copyWith(
           fontSize: 14,
-          color: SehatiColors.sageBorder,
+          color: SehatiColors.slateGreen.withValues(alpha: 0.78),
         ),
         errorStyle: caption.copyWith(
           fontSize: 12,
           color: SehatiColors.errorFg,
           fontWeight: FontWeight.w500,
         ),
+        prefixIconColor: SehatiColors.leafGreen,
+        suffixIconColor: SehatiColors.leafGreen,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusControl),
           borderSide: const BorderSide(color: SehatiColors.sageBorder),
@@ -184,7 +184,7 @@ class SehatiTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusControl),
-          borderSide: const BorderSide(color: SehatiColors.leafGreen, width: 1.8),
+          borderSide: const BorderSide(color: SehatiColors.leafGreen, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusControl),
@@ -192,14 +192,15 @@ class SehatiTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusControl),
-          borderSide: const BorderSide(color: SehatiColors.errorFg, width: 1.8),
+          borderSide: const BorderSide(color: SehatiColors.errorFg, width: 1.6),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: SehatiColors.leafGreen,
           foregroundColor: SehatiColors.warmWhite,
-          minimumSize: const Size.fromHeight(50),
+          elevation: 0,
+          minimumSize: const Size.fromHeight(52),
           textStyle: button,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusControl),
@@ -208,9 +209,10 @@ class SehatiTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: SehatiColors.leafGreen,
+          foregroundColor: SehatiColors.forestInk,
+          backgroundColor: SehatiColors.warmWhite,
           minimumSize: const Size.fromHeight(50),
-          side: const BorderSide(color: SehatiColors.leafGreen, width: 1.3),
+          side: const BorderSide(color: SehatiColors.sageBorder, width: 1),
           textStyle: button,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusControl),
@@ -220,35 +222,14 @@ class SehatiTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: SehatiColors.leafGreen,
-          textStyle: button,
+          textStyle: label.copyWith(fontWeight: FontWeight.w500),
         ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: SehatiColors.warmWhite,
-        indicatorColor: SehatiColors.softMint,
-        elevation: 0,
-        height: 70,
-        surfaceTintColor: Colors.transparent,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return GoogleFonts.poppins(
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? SehatiColors.leafGreen : SehatiColors.slateGreen,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? SehatiColors.leafGreen : SehatiColors.slateGreen,
-            size: 22,
-          );
-        }),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: SehatiColors.warmWhite,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusCard),
+          side: const BorderSide(color: SehatiColors.sageBorder),
         ),
         titleTextStyle: sectionTitle,
         contentTextStyle: body,

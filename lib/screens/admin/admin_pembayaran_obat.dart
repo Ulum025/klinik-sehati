@@ -52,11 +52,12 @@ class _AdminTransaksiScreenState extends State<AdminTransaksiScreen> {
         }).toList();
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Daftar transaksi')),
+          backgroundColor: SehatiColors.ivory,
           body: Column(
             children: [
+              SehatiAppHeader(onBack: () => Navigator.pop(context)),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
@@ -65,6 +66,14 @@ class _AdminTransaksiScreenState extends State<AdminTransaksiScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Text('ADMIN · TRANSAKSI', style: SehatiTheme.eyebrow),
+                        Text('Daftar transaksi', style: SehatiTheme.pageTitle),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Pilih tagihan untuk melihat status dan tindakan yang tersedia.',
+                          style: SehatiTheme.caption,
+                        ),
+                        const SizedBox(height: 12),
                         TextField(
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.search_rounded),
@@ -87,7 +96,16 @@ class _AdminTransaksiScreenState extends State<AdminTransaksiScreen> {
                             children: [
                               ChoiceChip(
                                 selected: _filter == null,
-                                selectedColor: SehatiColors.softMint,
+                                selectedColor: SehatiColors.leafGreen,
+                                backgroundColor: SehatiColors.warmWhite,
+                                labelStyle: SehatiTheme.label.copyWith(
+                                  fontSize: 12.5,
+                                  color: _filter == null
+                                      ? SehatiColors.warmWhite
+                                      : SehatiColors.leafGreen,
+                                ),
+                                side: const BorderSide(
+                                    color: SehatiColors.sageBorder),
                                 label: Text('Semua (${all.length})'),
                                 onSelected: (_) =>
                                     setState(() => _filter = null),
@@ -98,7 +116,16 @@ class _AdminTransaksiScreenState extends State<AdminTransaksiScreen> {
                                   padding: const EdgeInsets.only(right: 8),
                                   child: ChoiceChip(
                                     selected: _filter == st,
-                                    selectedColor: SehatiColors.softMint,
+                                    selectedColor: SehatiColors.leafGreen,
+                                    backgroundColor: SehatiColors.warmWhite,
+                                    labelStyle: SehatiTheme.label.copyWith(
+                                      fontSize: 12.5,
+                                      color: _filter == st
+                                          ? SehatiColors.warmWhite
+                                          : SehatiColors.leafGreen,
+                                    ),
+                                    side: const BorderSide(
+                                        color: SehatiColors.sageBorder),
                                     label: Text(
                                         '${st.label} (${widget.controller.countTagihanByStatus(st)})'),
                                     onSelected: (_) =>

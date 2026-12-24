@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
 import '../../state/klinik_controller.dart';
-import '../../widgets/sehati_motion.dart';
 import '../../widgets/sehati_widgets.dart';
 import 'antrean_screen.dart';
 import 'pasien_home_screen.dart';
@@ -10,7 +9,7 @@ import 'profil_pasien_screen.dart';
 import 'reservasi_flow_screen.dart';
 import 'riwayat_screen.dart';
 
-/// Navigasi utama Pasien (5 tab bawah sesuai Figma):
+/// Navigasi utama Pasien persis Figma (`Navigasi pasien`, 5 tab floating):
 /// Beranda · Reservasi · Antrean · Riwayat · Profil
 class PasienShell extends StatefulWidget {
   const PasienShell({super.key, required this.controller});
@@ -26,6 +25,15 @@ class _PasienShellState extends State<PasienShell> {
   String? _preselectedPoliId;
   String? _preselectedDokterId;
 
+  static const _navItems = [
+    SehatiNavItem(label: 'Beranda', svgAsset: 'assets/images/nav_home.svg'),
+    SehatiNavItem(
+        label: 'Reservasi', svgAsset: 'assets/images/nav_calendar.svg'),
+    SehatiNavItem(label: 'Antrean', svgAsset: 'assets/images/nav_clock.svg'),
+    SehatiNavItem(label: 'Riwayat', svgAsset: 'assets/images/nav_history.svg'),
+    SehatiNavItem(label: 'Profil', svgAsset: 'assets/images/nav_user.svg'),
+  ];
+
   void _goToTab(int idx, {String? poliId, String? dokterId}) {
     setState(() {
       _preselectedPoliId = poliId;
@@ -37,13 +45,6 @@ class _PasienShellState extends State<PasienShell> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final titles = [
-      'Klinik Sehati',
-      'Reservasi',
-      'Antrean Anda',
-      'Riwayat Kunjungan',
-      'Profil Saya',
-    ];
     final activeReminders = c.myActiveReservasi
         .where((r) => c.pengingatForReservasi(r.reservasiId)?.aktif == true)
         .length;
@@ -55,6 +56,7 @@ class _PasienShellState extends State<PasienShell> {
             _goToTab(1, poliId: poliId, dokterId: dokterId),
         onOpenAntrean: () => _goToTab(2),
         onOpenRiwayat: () => _goToTab(3),
+        onOpenProfil: () => _goToTab(4),
       ),
       ReservasiFlowScreen(
         key: ValueKey(
@@ -82,109 +84,48 @@ class _PasienShellState extends State<PasienShell> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: _index == 0
-            ? const SehatiWordmark(iconSize: 30, fontSize: 17)
-            : Text(titles[_index]),
-        actions: [
-          IconButton(
-            tooltip:
-                'SQLite Live · ${c.lastUpdated.hour.toString().padLeft(2, '0')}.${c.lastUpdated.minute.toString().padLeft(2, '0')}',
-            icon: SehatiPulseDot(
-              color: c.isBusy ? SehatiColors.warningFg : SehatiColors.leafGreen,
-              size: 8,
-            ),
-            onPressed: () async {
-              await c.refreshFromDb();
-              if (!context.mounted) return;
-              showSehatiSnackBar(context, 'Data SQLite disegarkan.');
-            },
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(
+            onBack: _index == 0 ? null : () => _goToTab(0),
+            onBell: _index == 0
+                ? () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PengingatKunjunganScreen(controller: c),
+                      ),
+                    );
+                  }
+                : null,
+            hasUnread: activeReminders > 0 || c.myActiveReservasi.isNotEmpty,
+            bellTooltip: 'Pengingat kunjungan',
+            loading: c.isBusy,
           ),
-          IconButton(
-            tooltip: 'Pengingat kunjungan',
-            icon: Badge(
-              isLabelVisible: activeReminders > 0,
-              label: Text('$activeReminders'),
-              backgroundColor: SehatiColors.leafGreen,
-              child: const Icon(Icons.notifications_outlined),
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PengingatKunjunganScreen(controller: c),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: child,
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('pasien-tab-$_index'),
+                child: ColoredBox(
+                  color: SehatiColors.ivory,
+                  child: pages[_index],
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ],
-        bottom: c.isBusy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(3),
-                child: LinearProgressIndicator(
-                  minHeight: 3,
-                  color: SehatiColors.leafGreen,
-                  backgroundColor: SehatiColors.softMint,
-                ),
-              )
-            : null,
       ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
-        transitionBuilder: (child, anim) => FadeTransition(
-          opacity: anim,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.015),
-              end: Offset.zero,
-            ).animate(anim),
-            child: child,
-          ),
-        ),
-        child: KeyedSubtree(key: ValueKey('pasien-tab-$_index'), child: pages[_index]),
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: SehatiColors.warmWhite,
-          boxShadow: [
-            BoxShadow(
-              color: SehatiColors.cardShadow,
-              blurRadius: 18,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: NavigationBar(
+      bottomNavigationBar: SehatiFloatingNavBar(
+        items: _navItems,
         selectedIndex: _index,
-        onDestinationSelected: (i) => _goToTab(i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today_rounded),
-            label: 'Reservasi',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.confirmation_number_outlined),
-            selectedIcon: Icon(Icons.confirmation_number_rounded),
-            label: 'Antrean',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_rounded),
-            label: 'Riwayat',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
-          ),
-        ],
-      ),
+        onSelected: (i) => _goToTab(i),
       ),
     );
   }

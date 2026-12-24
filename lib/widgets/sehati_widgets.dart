@@ -1,13 +1,15 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../config/app_theme.dart';
 import '../models/klinik_models.dart';
 import '../services/formatters.dart';
 import 'sehati_motion.dart';
 
-/// Simbol hati + plester khas Klinik Sehati (node 2111:6454).
+/// Simbol hati + plester resmi dari Figma (`Sehati/Logo/Icon`, node 2111:6455).
 class SehatiLogoMark extends StatelessWidget {
   const SehatiLogoMark({super.key, this.size = 40});
 
@@ -15,63 +17,19 @@ class SehatiLogoMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Image.asset(
+      'assets/images/logo_sehati.png',
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: SehatiColors.leafGreen,
-        borderRadius: BorderRadius.circular(size * 0.28),
-      ),
-      child: CustomPaint(painter: _HeartPlasterPainter()),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
     );
   }
 }
 
-class _HeartPlasterPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final heart = Path()
-      ..moveTo(w * 0.5, h * 0.78)
-      ..cubicTo(w * 0.2, h * 0.58, w * 0.16, h * 0.3, w * 0.35, h * 0.25)
-      ..cubicTo(w * 0.44, h * 0.22, w * 0.49, h * 0.3, w * 0.5, h * 0.34)
-      ..cubicTo(w * 0.51, h * 0.3, w * 0.56, h * 0.22, w * 0.65, h * 0.25)
-      ..cubicTo(w * 0.84, h * 0.3, w * 0.8, h * 0.58, w * 0.5, h * 0.78)
-      ..close();
-
-    canvas.drawPath(heart, Paint()..color = SehatiColors.warmWhite);
-
-    final plusPaint = Paint()
-      ..color = SehatiColors.sage
-      ..style = PaintingStyle.fill;
-    final barW = w * 0.1;
-    final barL = w * 0.26;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: Offset(w * 0.5, h * 0.48), width: barL, height: barW),
-        Radius.circular(barW * 0.35),
-      ),
-      plusPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-            center: Offset(w * 0.5, h * 0.48), width: barW, height: barL),
-        Radius.circular(barW * 0.35),
-      ),
-      plusPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
+/// Wordmark resmi Klinik Sehati dari Figma (`Sehati/Logo/Wordmark`).
 class SehatiWordmark extends StatelessWidget {
-  const SehatiWordmark({super.key, this.iconSize = 32, this.fontSize = 18});
+  const SehatiWordmark({super.key, this.iconSize = 33, this.fontSize = 20});
 
   final double iconSize;
   final double fontSize;
@@ -82,7 +40,7 @@ class SehatiWordmark extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SehatiLogoMark(size: iconSize),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             'Klinik Sehati',
@@ -92,6 +50,7 @@ class SehatiWordmark extends StatelessWidget {
               fontSize: fontSize,
               color: SehatiColors.leafGreen,
               fontWeight: FontWeight.w600,
+              height: 1.15,
             ),
           ),
         ),
@@ -100,13 +59,687 @@ class SehatiWordmark extends StatelessWidget {
   }
 }
 
+/// Tombol kembali kotak rounded mint sesuai header Figma (`Kembali`).
+class SehatiBackButton extends StatelessWidget {
+  const SehatiBackButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: SehatiColors.softMint,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onPressed,
+        child: const SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(
+            Icons.chevron_left_rounded,
+            color: SehatiColors.forestInk,
+            size: 26,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol lonceng notifikasi sesuai header Figma (`Pengingat` / `Notifikasi admin`).
+class SehatiBellButton extends StatelessWidget {
+  const SehatiBellButton({
+    super.key,
+    required this.onPressed,
+    this.hasUnread = false,
+    this.tooltip = 'Notifikasi',
+  });
+
+  final VoidCallback onPressed;
+  final bool hasUnread;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Material(
+              color: SehatiColors.warmWhite,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onPressed,
+                child: Center(
+                  child: SvgPicture.asset(
+                    'assets/images/icon_bell.svg',
+                    width: 24,
+                    height: 24,
+                  ),
+                ),
+              ),
+            ),
+            if (hasUnread)
+              Positioned(
+                right: 3,
+                top: 2,
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: SehatiColors.forestInk,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: SehatiColors.ivory,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Header tetap persis Figma (`01 · Header tetap · Status & navigasi`).
+class SehatiAppHeader extends StatelessWidget {
+  const SehatiAppHeader({
+    super.key,
+    this.onBack,
+    this.trailingActionLabel,
+    this.onTrailingAction,
+    this.onBell,
+    this.hasUnread = false,
+    this.bellTooltip = 'Notifikasi',
+    this.loading = false,
+  });
+
+  final VoidCallback? onBack;
+  final String? trailingActionLabel;
+  final VoidCallback? onTrailingAction;
+  final VoidCallback? onBell;
+  final bool hasUnread;
+  final String bellTooltip;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: SehatiColors.ivory,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 62,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    if (onBack != null) ...[
+                      SehatiBackButton(onPressed: onBack!),
+                      const SizedBox(width: 14),
+                    ],
+                    const Expanded(
+                      child: SehatiWordmark(iconSize: 33, fontSize: 19),
+                    ),
+                    if (trailingActionLabel != null &&
+                        onTrailingAction != null) ...[
+                      const SizedBox(width: 8),
+                      Material(
+                        color: SehatiColors.softMint,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: onTrailingAction,
+                          child: Container(
+                            height: 44,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            alignment: Alignment.center,
+                            child: Text(
+                              trailingActionLabel!,
+                              style: SehatiTheme.label.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: SehatiColors.leafGreen,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (onBell != null) ...[
+                      const SizedBox(width: 10),
+                      SehatiBellButton(
+                        onPressed: onBell!,
+                        hasUnread: hasUnread,
+                        tooltip: bellTooltip,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (loading)
+              const LinearProgressIndicator(
+                minHeight: 2.5,
+                color: SehatiColors.leafGreen,
+                backgroundColor: SehatiColors.softMint,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Item navigasi untuk `SehatiFloatingNavBar`.
+class SehatiNavItem {
+  const SehatiNavItem({
+    required this.label,
+    required this.svgAsset,
+  });
+
+  final String label;
+  final String svgAsset;
+}
+
+/// Floating pill navbar persis Figma (`Navigasi pasien` & `Navigasi admin`).
+/// Memiliki lingkaran indikator aktif 56×56 yang menonjol ke atas (y = -20)
+/// dengan ring cutout `#FFF8E8` dan animasi geser halus saat berpindah tab.
+class SehatiFloatingNavBar extends StatelessWidget {
+  const SehatiFloatingNavBar({
+    super.key,
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final List<SehatiNavItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    return Container(
+      color: SehatiColors.ivory,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SizedBox(
+        height: 82,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final sideMargin = 12.0;
+            final barWidth = math.max(0.0, constraints.maxWidth - sideMargin * 2);
+            final tabWidth = barWidth / items.length;
+            const bubbleSize = 62.0;
+            final bubbleLeft =
+                sideMargin + tabWidth * selectedIndex + (tabWidth - bubbleSize) / 2;
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Latar hijau pil (height 68, radius 28)
+                Positioned(
+                  left: sideMargin,
+                  right: sideMargin,
+                  top: 10,
+                  height: 68,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: SehatiColors.leafGreen,
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                  ),
+                ),
+
+                // Lingkaran indikator aktif (menonjol ke atas dengan halo ivory)
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  left: bubbleLeft,
+                  top: -10,
+                  width: bubbleSize,
+                  height: bubbleSize,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: SehatiColors.leafGreen,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: SehatiColors.ivory,
+                        width: 5,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Ikon & label tab
+                Positioned(
+                  left: sideMargin,
+                  right: sideMargin,
+                  top: 0,
+                  height: 78,
+                  child: Row(
+                    children: List.generate(items.length, (i) {
+                      final active = i == selectedIndex;
+                      final item = items[i];
+                      return Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: active,
+                          label: item.label,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            splashColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            onTap: () => onSelected(i),
+                            child: SizedBox(
+                              height: 78,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  AnimatedPositioned(
+                                    duration: const Duration(milliseconds: 280),
+                                    curve: Curves.easeOutCubic,
+                                    top: active ? 9 : 23,
+                                    child: SvgPicture.asset(
+                                      item.svgAsset,
+                                      width: 24,
+                                      height: 24,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    bottom: 8,
+                                    left: 0,
+                                    right: 0,
+                                    child: Text(
+                                      item.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: SehatiTheme.label.copyWith(
+                                        fontSize: 10.5,
+                                        height: 1.2,
+                                        fontWeight: active
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: SehatiColors.warmWhite,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Ikon SVG asli tiap poli dari Figma.
+class SehatiPoliIcon extends StatelessWidget {
+  const SehatiPoliIcon({
+    super.key,
+    required this.kodeAntrian,
+    this.size = 26,
+  });
+
+  final String kodeAntrian;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = switch (kodeAntrian) {
+      'A' => 'assets/images/poli_anak.svg',
+      'G' => 'assets/images/poli_gigi.svg',
+      'K' => 'assets/images/poli_kandungan.svg',
+      _ => 'assets/images/poli_umum.svg',
+    };
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Center(
+        child: SvgPicture.asset(
+          asset,
+          width: kodeAntrian == 'K' ? size * 0.62 : size,
+          height: kodeAntrian == 'K' ? size * 0.92 : size,
+          fit: BoxFit.contain,
+        ),
+      ),
+    );
+  }
+}
+
+/// Mengembalikan path aset foto dokter asli dari Figma bila tersedia.
+String? dokterPhotoAsset(String nama) {
+  final n = nama.toLowerCase();
+  if (n.contains('maya')) return 'assets/images/dokter_maya.jpg';
+  if (n.contains('andi')) return 'assets/images/dokter_andi.jpg';
+  if (n.contains('bima')) return 'assets/images/dokter_bima.jpg';
+  if (n.contains('rina')) return 'assets/images/dokter_rina.jpg';
+  if (n.contains('nisa')) return 'assets/images/dokter_nisa.jpg';
+  return null;
+}
+
+/// Foto profil dokter berbentuk rounded-rectangle 48×56 persis Figma.
+class SehatiDokterAvatar extends StatelessWidget {
+  const SehatiDokterAvatar({
+    super.key,
+    required this.nama,
+    this.width = 48,
+    this.height = 56,
+    this.radius = 12,
+  });
+
+  final String nama;
+  final double width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = dokterPhotoAsset(nama);
+    if (asset != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.asset(
+          asset,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+        ),
+      );
+    }
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: SehatiColors.softMint,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: SehatiColors.sage),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        nama.replaceAll(RegExp(r'^drg?\.\s*'), '').isEmpty
+            ? 'D'
+            : nama
+                .replaceAll(RegExp(r'^drg?\.\s*'), '')
+                .substring(0, 1)
+                .toUpperCase(),
+        style: SehatiTheme.sectionTitle.copyWith(color: SehatiColors.leafGreen),
+      ),
+    );
+  }
+}
+
+/// Foto profil pengguna lingkaran (Subiartini / Rani dari Figma).
+class SehatiUserAvatar extends StatelessWidget {
+  const SehatiUserAvatar({
+    super.key,
+    required this.nama,
+    this.size = 56,
+    this.isAdmin = false,
+  });
+
+  final String nama;
+  final double size;
+  final bool isAdmin;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = nama.toLowerCase();
+    String? asset;
+    if (n.contains('subiartini')) {
+      asset = 'assets/images/profil_subiartini.jpg';
+    } else if (n.contains('rani') || isAdmin) {
+      asset = 'assets/images/profil_rani.jpg';
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: SehatiColors.softMint,
+        border: Border.all(color: SehatiColors.sageBorder, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: asset != null
+          ? Image.asset(
+              asset,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            )
+          : Center(
+              child: Text(
+                nama.isEmpty ? 'U' : nama.substring(0, 1).toUpperCase(),
+                style: SehatiTheme.sectionTitle.copyWith(
+                  color: SehatiColors.leafGreen,
+                  fontSize: size * 0.36,
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Diagram donat status reservasi persis Figma (`Admin / 02 / Dasbor admin`, node 2121:1146).
+class SehatiStatusDonutChart extends StatelessWidget {
+  const SehatiStatusDonutChart({
+    super.key,
+    required this.terdaftar,
+    required this.dipanggil,
+    required this.selesai,
+  });
+
+  final int terdaftar;
+  final int dipanggil;
+  final int selesai;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = terdaftar + dipanggil + selesai;
+    return Row(
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutCubic,
+          builder: (context, progress, _) => SizedBox(
+            width: 116,
+            height: 116,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  size: const Size(116, 116),
+                  painter: _DonutChartPainter(
+                    terdaftar: terdaftar,
+                    dipanggil: dipanggil,
+                    selesai: selesai,
+                    progress: progress,
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$total',
+                      style: SehatiTheme.pageTitle.copyWith(
+                        fontSize: 22,
+                        height: 1.05,
+                        color: SehatiColors.forestInk,
+                      ),
+                    ),
+                    Text(
+                      'reservasi',
+                      style: SehatiTheme.caption.copyWith(
+                        fontSize: 11,
+                        height: 1.2,
+                        color: SehatiColors.slateGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 20),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _DonutLegendRow(
+                color: SehatiColors.infoFg,
+                label: 'Terdaftar',
+                count: terdaftar,
+              ),
+              const SizedBox(height: 12),
+              _DonutLegendRow(
+                color: SehatiColors.warningFg,
+                label: 'Dipanggil',
+                count: dipanggil,
+              ),
+              const SizedBox(height: 12),
+              _DonutLegendRow(
+                color: SehatiColors.leafGreen,
+                label: 'Selesai',
+                count: selesai,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DonutLegendRow extends StatelessWidget {
+  const _DonutLegendRow({
+    required this.color,
+    required this.label,
+    required this.count,
+  });
+
+  final Color color;
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: SehatiTheme.body.copyWith(fontSize: 14),
+          ),
+        ),
+        Text(
+          '$count',
+          style: SehatiTheme.bodyStrong.copyWith(fontSize: 15),
+        ),
+      ],
+    );
+  }
+}
+
+class _DonutChartPainter extends CustomPainter {
+  _DonutChartPainter({
+    required this.terdaftar,
+    required this.dipanggil,
+    required this.selesai,
+    required this.progress,
+  });
+
+  final int terdaftar;
+  final int dipanggil;
+  final int selesai;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    const strokeWidth = 17.0;
+    final radius = (size.width - strokeWidth) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final total = terdaftar + dipanggil + selesai;
+
+    final trackPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..color = SehatiColors.softDivider;
+    canvas.drawArc(rect, 0, math.pi * 2, false, trackPaint);
+
+    if (total <= 0) return;
+
+    final segments = [
+      (terdaftar, SehatiColors.infoFg),
+      (dipanggil, SehatiColors.warningFg),
+      (selesai, SehatiColors.leafGreen),
+    ];
+
+    var start = -math.pi / 2;
+    final gap = segments.where((s) => s.$1 > 0).length > 1 ? 0.04 : 0.0;
+    for (final (value, color) in segments) {
+      if (value <= 0) continue;
+      final fullSweep = (value / total) * math.pi * 2;
+      final sweep = math.max(0.0, (fullSweep - gap) * progress);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.butt
+        ..color = color;
+      canvas.drawArc(rect, start + gap / 2, sweep, false, paint);
+      start += fullSweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutChartPainter old) =>
+      old.terdaftar != terdaftar ||
+      old.dipanggil != dipanggil ||
+      old.selesai != selesai ||
+      old.progress != progress;
+}
+
 /// Wrapper responsif konsisten di seluruh halaman Pasien & Admin.
 class ResponsiveBody extends StatelessWidget {
   const ResponsiveBody({
     super.key,
     required this.child,
     this.maxWidth = SehatiTheme.maxContentWidth,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 24),
   });
 
   final Widget child;
@@ -174,60 +807,6 @@ class SehatiFormField extends StatelessWidget {
   }
 }
 
-/// Indikator sinkronisasi realtime SQLite.
-class LiveSyncChip extends StatelessWidget {
-  const LiveSyncChip({super.key, required this.lastUpdated, this.busy = false});
-
-  final DateTime lastUpdated;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final hh = lastUpdated.hour.toString().padLeft(2, '0');
-    final mm = lastUpdated.minute.toString().padLeft(2, '0');
-    final ss = lastUpdated.second.toString().padLeft(2, '0');
-    return Semantics(
-      label: busy ? 'Menyinkronkan data' : 'Database SQLite aktif pukul $hh.$mm',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: SehatiColors.softMint,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: SehatiColors.sage),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (busy)
-              const SizedBox(
-                width: 10,
-                height: 10,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.8,
-                  color: SehatiColors.leafGreen,
-                ),
-              )
-            else
-              const SehatiPulseDot(
-                color: SehatiColors.leafGreen,
-                size: 6,
-              ),
-            const SizedBox(width: 5),
-            Text(
-              busy ? 'Menyimpan...' : 'Live · $hh.$mm.$ss',
-              style: SehatiTheme.label.copyWith(
-                fontSize: 11.5,
-                color: SehatiColors.leafGreen,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Stepper 3 tahap seragam untuk status antrean (Terdaftar -> Dipanggil -> Selesai).
 class SehatiQueueStepper extends StatelessWidget {
   const SehatiQueueStepper({super.key, required this.status});
@@ -249,45 +828,28 @@ class SehatiQueueStepper extends StatelessWidget {
                 child: Column(
                   children: [
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 320),
+                      duration: const Duration(milliseconds: 280),
                       curve: Curves.easeOutCubic,
-                      width: isCurrent ? 32 : 28,
-                      height: isCurrent ? 32 : 28,
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
                         color: done
                             ? SehatiColors.leafGreen
                             : SehatiColors.softDivider,
                         shape: BoxShape.circle,
                         border: isCurrent
-                            ? Border.all(color: SehatiColors.sage, width: 3.5)
-                            : null,
-                        boxShadow: isCurrent
-                            ? [
-                                BoxShadow(
-                                  color: SehatiColors.leafGreen
-                                      .withValues(alpha: 0.25),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
+                            ? Border.all(color: SehatiColors.sage, width: 3)
                             : null,
                       ),
-                      child: isCurrent && status != AntreanStatus.selesai
-                          ? const Center(
-                              child: SehatiPulseDot(
-                                color: SehatiColors.warmWhite,
-                                size: 6,
-                              ),
-                            )
-                          : Icon(
-                              done ? Icons.check_rounded : Icons.circle,
-                              size: done ? 16 : 8,
-                              color: done
-                                  ? SehatiColors.warmWhite
-                                  : SehatiColors.slateGreen,
-                            ),
+                      child: Icon(
+                        done ? Icons.check_rounded : Icons.circle,
+                        size: done ? 16 : 8,
+                        color: done
+                            ? SehatiColors.warmWhite
+                            : SehatiColors.slateGreen,
+                      ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Text(
                       labels[i],
                       textAlign: TextAlign.center,
@@ -305,8 +867,8 @@ class SehatiQueueStepper extends StatelessWidget {
               if (i < 2)
                 Container(
                   width: 20,
-                  height: 2.5,
-                  margin: const EdgeInsets.only(bottom: 20),
+                  height: 2,
+                  margin: const EdgeInsets.only(bottom: 18),
                   color: i < idx
                       ? SehatiColors.leafGreen
                       : SehatiColors.softDivider,
@@ -542,7 +1104,7 @@ class KeyValueRow extends StatelessWidget {
               textAlign: TextAlign.end,
               style: strong
                   ? SehatiTheme.bodyStrong.copyWith(
-                      color: valueColor ?? SehatiColors.leafGreen,
+                      color: valueColor ?? SehatiColors.forestInk,
                     )
                   : SehatiTheme.bodyStrong.copyWith(
                       fontSize: 13.5,
@@ -576,8 +1138,10 @@ class SectionHeader extends StatelessWidget {
         if (actionLabel != null && onAction != null)
           TextButton(
             style: TextButton.styleFrom(
-              minimumSize: const Size(48, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              foregroundColor: SehatiColors.forestInk,
+              minimumSize: const Size(48, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              textStyle: SehatiTheme.label.copyWith(fontSize: 12.5),
             ),
             onPressed: onAction,
             child: Text(actionLabel!),
@@ -613,76 +1177,39 @@ class MetricCard extends StatelessWidget {
       enabled: onTap != null,
       child: Card(
         color: background,
-        elevation: 1.5,
-        shadowColor: foreground.withValues(alpha: 0.14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
-          side: BorderSide(color: foreground.withValues(alpha: 0.14)),
+          side: BorderSide(color: foreground.withValues(alpha: 0.32)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: foreground.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(icon, size: 17, color: foreground),
-                    ),
-                    if (onTap != null)
-                      Icon(Icons.arrow_forward_ios_rounded,
-                          size: 12, color: foreground.withValues(alpha: 0.6)),
-                  ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: SehatiTheme.label.copyWith(
+                    color: foreground,
+                    fontSize: 12.5,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: SehatiAnimatedCount(
-                        text: value,
-                        style: SehatiTheme.pageTitle.copyWith(
-                          color: foreground,
-                          fontSize: 22,
-                          height: 1.12,
-                        ),
-                      ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: SehatiAnimatedCount(
+                    text: value,
+                    style: SehatiTheme.pageTitle.copyWith(
+                      color: foreground,
+                      fontSize: 24,
+                      height: 1.1,
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: SehatiTheme.label.copyWith(
-                        color: foreground,
-                        fontSize: 12,
-                        height: 1.2,
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: SehatiTheme.caption.copyWith(
-                          fontSize: 11,
-                          height: 1.2,
-                          color: foreground.withValues(alpha: 0.8),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -693,11 +1220,16 @@ class MetricCard extends StatelessWidget {
   }
 }
 
-/// Visual QRIS simulasi deterministik (bukan QR aktif / bukan payment gateway).
+/// Kartu kode QRIS simulasi asli dari Figma (`Kode QRIS contoh`, node 2356:5116).
 class SimulatedQrisCard extends StatelessWidget {
-  const SimulatedQrisCard({super.key, required this.nomorTagihan});
+  const SimulatedQrisCard({
+    super.key,
+    required this.nomorTagihan,
+    this.total,
+  });
 
   final String nomorTagihan;
+  final int? total;
 
   @override
   Widget build(BuildContext context) {
@@ -710,77 +1242,41 @@ class SimulatedQrisCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Container(
-            width: 196,
-            height: 196,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: SehatiColors.softDivider),
+          if (total != null) ...[
+            Text(
+              SehatiFormat.rupiah(total!),
+              style: SehatiTheme.sectionTitle,
             ),
-            child: CustomPaint(
-              painter: _SimulatedQrPainter(seed: nomorTagihan.hashCode),
+            const SizedBox(height: 8),
+          ],
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset(
+              'assets/images/qris_simulasi.png',
+              width: 184,
+              height: 184,
+              fit: BoxFit.contain,
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Klinik Sehati · $nomorTagihan',
-            style: SehatiTheme.caption.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          StatusBadge.warning('SIMULASI · QR TIDAK AKTIF'),
+          Text(
+            'SIMULASI · QR TIDAK AKTIF',
+            style: SehatiTheme.caption.copyWith(fontSize: 13),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            nomorTagihan,
+            style: SehatiTheme.caption.copyWith(fontSize: 12),
+          ),
         ],
       ),
     );
   }
 }
 
-class _SimulatedQrPainter extends CustomPainter {
-  _SimulatedQrPainter({required this.seed});
-  final int seed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const n = 19;
-    final cell = size.width / n;
-    final paint = Paint()..color = SehatiColors.forestInk;
-
-    bool isFinder(int r, int c) {
-      final tl = r < 5 && c < 5;
-      final tr = r < 5 && c >= n - 5;
-      final bl = r >= n - 5 && c < 5;
-      return tl || tr || bl;
-    }
-
-    for (var r = 0; r < n; r++) {
-      for (var c = 0; c < n; c++) {
-        bool fill;
-        if (isFinder(r, c)) {
-          final lr = r >= n - 5 ? r - (n - 5) : r;
-          final lc = c >= n - 5 ? c - (n - 5) : c;
-          fill = lr == 0 || lr == 4 || lc == 0 || lc == 4 || (lr == 2 && lc == 2);
-        } else {
-          final v = ((r * 37 + c * 17 + seed.abs()) % 11);
-          fill = v % 2 == 0;
-        }
-        if (fill) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * cell, r * cell, cell + 0.3, cell + 0.3),
-            paint,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SimulatedQrPainter oldDelegate) =>
-      oldDelegate.seed != seed;
-}
-
 /// Pratinjau bukti pembayaran QRIS (mendukung gambar base64 asli dari galeri
-/// maupun struk simulasi yang rapi di semua platform: Android, Web, Windows).
+/// maupun gambar bukti contoh resmi dari Figma `bukti_qris_simulasi.png`).
 class SehatiProofPreview extends StatelessWidget {
   const SehatiProofPreview({
     super.key,
@@ -814,42 +1310,37 @@ class SehatiProofPreview extends StatelessWidget {
           ),
         );
       } catch (_) {
-        // Fallback ke struk simulasi jika gagal decode.
+        // Fallback ke gambar bukti simulasi resmi Figma.
       }
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: SehatiColors.warmWhite,
         borderRadius: BorderRadius.circular(SehatiTheme.radiusControl),
-        border: Border.all(color: SehatiColors.sage),
+        border: Border.all(color: SehatiColors.sageBorder),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.receipt_long_rounded,
-              size: 40, color: SehatiColors.leafGreen),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/images/bukti_qris_simulasi.png',
+              width: double.infinity,
+              fit: BoxFit.contain,
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
-            buktiLabel ?? 'bukti-qris-simulasi.jpg',
-            style: SehatiTheme.bodyStrong,
-            textAlign: TextAlign.center,
+            buktiLabel ?? 'bukti-qris-231126.jpg',
+            style: SehatiTheme.caption.copyWith(
+              color: SehatiColors.forestInk,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          const SizedBox(height: 4),
-          if (nomorTagihan != null)
-            Text(
-              'Referensi: $nomorTagihan',
-              style: SehatiTheme.caption,
-            ),
-          if (total != null)
-            Text(
-              'Nominal: ${SehatiFormat.rupiah(total!)}',
-              style: SehatiTheme.bodyStrong
-                  .copyWith(color: SehatiColors.leafGreen),
-            ),
-          const SizedBox(height: 8),
-          StatusBadge.info('Lampiran bukti simulasi'),
         ],
       ),
     );
@@ -875,17 +1366,17 @@ class SehatiMenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      minTileHeight: 58,
+      minTileHeight: 62,
       leading: Container(
         width: 40,
         height: 40,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           color: SehatiColors.softMint,
-          borderRadius: BorderRadius.circular(11),
+          shape: BoxShape.circle,
         ),
         child: Icon(icon, size: 20, color: SehatiColors.leafGreen),
       ),
-      title: Text(title, style: SehatiTheme.bodyStrong.copyWith(fontSize: 14)),
+      title: Text(title, style: SehatiTheme.bodyStrong.copyWith(fontSize: 15)),
       subtitle:
           subtitle != null ? Text(subtitle!, style: SehatiTheme.caption) : null,
       trailing: Row(
@@ -896,7 +1387,7 @@ class SehatiMenuTile extends StatelessWidget {
             const SizedBox(width: 6),
           ],
           const Icon(Icons.chevron_right_rounded,
-              color: SehatiColors.slateGreen),
+              color: SehatiColors.forestInk),
         ],
       ),
       onTap: onTap,
