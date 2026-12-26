@@ -1345,6 +1345,58 @@ class KlinikController extends ChangeNotifier {
     );
   }
 
+  /// Menyelesaikan pembayaran QRIS simulasi secara instan setelah validasi
+  /// kode PIN simulasi di antarmuka (tidak pernah menerima atau menyimpan PIN asli).
+  Future<SimpleResult> completeQrisSimulation({
+    required Tagihan tagihan,
+  }) async {
+    final now = DateTime.now();
+    final attempt = PercobaanPembayaran(
+      percobaanId: SehatiFormat.generateId('pay'),
+      tagihanId: tagihan.tagihanId,
+      metode: MetodeBayar.qris,
+      buktiLabel: 'QRIS Instan (Terbayar otomatis)',
+      status: StatusBayar.lunas,
+      diverifikasiOleh: 'qris-instan',
+      createdAt: now,
+      diverifikasiAt: now,
+    );
+    _percobaan = [attempt, ..._percobaan];
+    _tagihan = _tagihan
+        .map((t) => t.tagihanId == tagihan.tagihanId
+            ? t.copyWith(statusBayar: StatusBayar.lunas)
+            : t)
+        .toList();
+
+    final resMatch =
+        _reservasi.where((r) => r.reservasiId == tagihan.reservasiId).toList();
+    final namaPasien = resMatch.isNotEmpty
+        ? (pasienById(resMatch.first.pasienId)?.nama ?? 'Pasien')
+        : 'Pasien';
+    final targetUserId =
+        resMatch.isNotEmpty ? _userIdForPasienId(resMatch.first.pasienId) : null;
+
+    _pushNotif(
+      targetRole: 'admin',
+      judul: 'Pembayaran QRIS lunas',
+      pesan:
+          '$namaPasien melunasi ${tagihan.nomorTagihan} (${SehatiFormat.rupiah(tagihan.total)}) via QRIS.',
+      tipe: 'qris',
+      refId: tagihan.tagihanId,
+    );
+    _pushNotif(
+      targetRole: 'pasien',
+      targetUserId: targetUserId,
+      judul: 'Pembayaran berhasil',
+      pesan:
+          'Tagihan ${tagihan.nomorTagihan} (${SehatiFormat.rupiah(tagihan.total)}) telah lunas via QRIS.',
+      tipe: 'pembayaran',
+      refId: tagihan.reservasiId,
+    );
+    await _persist();
+    return const SimpleResult.ok('Pembayaran QRIS berhasil diverifikasi lunas.');
+  }
+
   Future<SimpleResult> chooseTunai(Tagihan tagihan) async {
     final attempt = PercobaanPembayaran(
       percobaanId: SehatiFormat.generateId('pay'),

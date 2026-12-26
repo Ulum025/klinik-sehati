@@ -387,20 +387,39 @@ class _AntreanCard extends StatelessWidget {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(46)),
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => DetailTagihanScreen(
-                          controller: controller,
-                          reservasiId: res.reservasiId,
+                    onPressed: () {
+                      final canPayQris =
+                          tagihan.statusBayar == StatusBayar.belumDibayar ||
+                              tagihan.statusBayar == StatusBayar.ditolak;
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => canPayQris
+                              ? QrisPaymentScreen(
+                                  controller: controller,
+                                  tagihan: tagihan,
+                                )
+                              : DetailTagihanScreen(
+                                  controller: controller,
+                                  reservasiId: res.reservasiId,
+                                ),
                         ),
-                      ),
+                      );
+                    },
+                    icon: Icon(
+                      (tagihan.statusBayar == StatusBayar.belumDibayar ||
+                              tagihan.statusBayar == StatusBayar.ditolak)
+                          ? Icons.qr_code_2_rounded
+                          : Icons.receipt_long_rounded,
+                      size: 18,
                     ),
-                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
                     label: Text(
                       tagihan.statusBayar == StatusBayar.lunas
                           ? 'Bukti lunas'
-                          : 'Tagihan',
+                          : (tagihan.statusBayar == StatusBayar.belumDibayar ||
+                                  tagihan.statusBayar == StatusBayar.ditolak)
+                              ? 'Bayar QRIS'
+                              : 'Tagihan',
                     ),
                   ),
                 ),

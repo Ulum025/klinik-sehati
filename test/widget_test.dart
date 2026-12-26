@@ -10,6 +10,7 @@ import 'package:klinik_sehati/screens/admin/admin_reservasi_antrean.dart';
 import 'package:klinik_sehati/screens/admin/admin_shell.dart';
 import 'package:klinik_sehati/screens/auth/auth_screens.dart';
 import 'package:klinik_sehati/screens/pasien/pasien_shell.dart';
+import 'package:klinik_sehati/screens/pasien/pembayaran_screen.dart';
 import 'package:klinik_sehati/services/sqlite_klinik_repository.dart';
 import 'package:klinik_sehati/state/klinik_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -247,6 +248,24 @@ void main() {
       AntreanStatus.selesai,
     );
 
+    // Simulasi pembayaran QRIS instan (PIN divalidasi di UI tanpa disimpan)
+    final created2 = await ctrl.createReservasi(
+      jadwal: jadwal,
+      tanggal: jadwal.tanggal,
+      jam: '13.30',
+      penjamin: PenjaminType.umum,
+      keluhan: 'Kontrol lanjutan',
+      pasienOverride: ctrl.pasienById('p-1'),
+    );
+    final resId2 = created2.data!.reservasiId;
+    await ctrl.advanceAntreanStatus(resId2);
+    await ctrl.advanceAntreanStatus(resId2);
+    final tagihan2 = ctrl.tagihanForReservasi(resId2)!;
+    final simRes = await ctrl.completeQrisSimulation(tagihan: tagihan2);
+    expect(simRes.isOk, isTrue);
+    expect(ctrl.tagihanForReservasi(resId2)!.statusBayar, StatusBayar.lunas);
+    expect(ctrl.percobaanForTagihan(tagihan2.tagihanId).length, 1);
+
     await repo.close();
   });
 
@@ -321,6 +340,11 @@ void main() {
       AdminDetailDokterScreen(controller: ctrl, dokterId: 'dr-maya'),
       AdminDetailReservasiScreen(controller: ctrl, reservasiId: 'r-3'),
       AdminDetailTransaksiScreen(controller: ctrl, tagihanId: 't-3'),
+      QrisPaymentScreen(controller: ctrl, tagihan: ctrl.tagihanList.first),
+      DetailTagihanScreen(
+        controller: ctrl,
+        reservasiId: ctrl.tagihanList.first.reservasiId,
+      ),
     ]) {
       await tester.pumpWidget(
         MaterialApp(

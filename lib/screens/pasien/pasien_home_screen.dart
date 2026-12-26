@@ -377,11 +377,13 @@ class PasienHomeScreen extends StatelessWidget {
                 }),
               ],
 
-              // Tagihan perlu perhatian (bila ada)
+              // Tagihan perlu perhatian (bila ada) — pintasan langsung ke QRIS atau Detail
               if (actionableBills.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Builder(builder: (context) {
                   final b = actionableBills.first;
+                  final canPayQris = b.statusBayar == StatusBayar.belumDibayar ||
+                      b.statusBayar == StatusBayar.ditolak;
                   return Card(
                     color: SehatiColors.warningBg,
                     shape: RoundedRectangleBorder(
@@ -391,37 +393,77 @@ class PasienHomeScreen extends StatelessWidget {
                         color: SehatiColors.warningFg.withValues(alpha: 0.35),
                       ),
                     ),
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 6),
-                      leading: const Icon(
-                        Icons.receipt_long_rounded,
-                        color: SehatiColors.warningFg,
-                      ),
-                      title: Text(
-                        b.nomorTagihan,
-                        style: SehatiTheme.bodyStrong.copyWith(
-                          color: SehatiColors.warningFg,
-                        ),
-                      ),
-                      subtitle: Text(
-                        '${SehatiFormat.rupiah(b.total)} · ${b.statusBayar.label}',
-                        style: SehatiTheme.caption.copyWith(
-                          color: SehatiColors.warningFg,
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_right_rounded,
-                        color: SehatiColors.warningFg,
-                      ),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DetailTagihanScreen(
-                            controller: controller,
-                            reservasiId: b.reservasiId,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => DetailTagihanScreen(
+                                  controller: controller,
+                                  reservasiId: b.reservasiId,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.receipt_long_rounded,
+                                  color: SehatiColors.warningFg,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        b.nomorTagihan,
+                                        style: SehatiTheme.bodyStrong.copyWith(
+                                          color: SehatiColors.warningFg,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${SehatiFormat.rupiah(b.total)} · ${b.statusBayar.label}',
+                                        style: SehatiTheme.caption.copyWith(
+                                          color: SehatiColors.warningFg,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: SehatiColors.warningFg,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                          if (canPayQris) ...[
+                            const SizedBox(height: 10),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(42),
+                              ),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => QrisPaymentScreen(
+                                    controller: controller,
+                                    tagihan: b,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.qr_code_2_rounded,
+                                  size: 18),
+                              label: const Text('Bayar dengan QRIS'),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   );

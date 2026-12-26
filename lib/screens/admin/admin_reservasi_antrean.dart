@@ -312,6 +312,45 @@ class _AdminReservasiScreenState extends State<AdminReservasiScreen> {
                                           ),
                                         ),
                                       ),
+                                    ] else if (c.tagihanForReservasi(
+                                            r.reservasiId) !=
+                                        null) ...[
+                                      const SizedBox(height: 10),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: Builder(builder: (context) {
+                                          final trx = c.tagihanForReservasi(
+                                              r.reservasiId)!;
+                                          return OutlinedButton.icon(
+                                            style: OutlinedButton.styleFrom(
+                                              minimumSize: const Size(0, 38),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 12),
+                                            ),
+                                            onPressed: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    AdminDetailTransaksiScreen(
+                                                  controller: c,
+                                                  tagihanId: trx.tagihanId,
+                                                ),
+                                              ),
+                                            ),
+                                            icon: const Icon(
+                                                Icons.receipt_long_rounded,
+                                                size: 16),
+                                            label: Text(
+                                              'Transaksi · ${trx.statusBayar.label}',
+                                              style: SehatiTheme.label.copyWith(
+                                                fontSize: 12,
+                                                color: SehatiColors.leafGreen,
+                                              ),
+                                            ),
+                                          );
+                                        }),
+                                      ),
                                     ],
                                   ],
                                 ),
@@ -1134,16 +1173,27 @@ class _AdminAntreanScreenState extends State<AdminAntreanScreen> {
                                             mainAxisAlignment:
                                                 MainAxisAlignment.spaceBetween,
                                             children: [
-                                              Text(
-                                                r.nomorAntrean,
-                                                style: SehatiTheme.pageTitle
-                                                    .copyWith(
-                                                  fontSize: 34,
-                                                  height: 1.1,
-                                                  color: SehatiColors.leafGreen,
+                                              Expanded(
+                                                child: Text(
+                                                  r.nomorAntrean,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: SehatiTheme.pageTitle
+                                                      .copyWith(
+                                                    fontSize: 34,
+                                                    height: 1.1,
+                                                    color:
+                                                        SehatiColors.leafGreen,
+                                                  ),
                                                 ),
                                               ),
-                                              StatusBadge.antrean(r.status),
+                                              const SizedBox(width: 8),
+                                              Flexible(
+                                                fit: FlexFit.loose,
+                                                child: StatusBadge.antrean(
+                                                    r.status),
+                                              ),
                                             ],
                                           ),
                                           const SizedBox(height: 10),
@@ -1180,6 +1230,37 @@ class _AdminAntreanScreenState extends State<AdminAntreanScreen> {
                                               child: Text(
                                                   '${r.status.actionLabel ?? 'Lanjutkan'} → ${r.status.next!.label}'),
                                             ),
+                                          ] else if (c.tagihanForReservasi(
+                                                  r.reservasiId) !=
+                                              null) ...[
+                                            const SizedBox(height: 12),
+                                            Builder(builder: (context) {
+                                              final trx =
+                                                  c.tagihanForReservasi(
+                                                      r.reservasiId)!;
+                                              return OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  minimumSize:
+                                                      const Size.fromHeight(44),
+                                                ),
+                                                onPressed: () => Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        AdminDetailTransaksiScreen(
+                                                      controller: c,
+                                                      tagihanId: trx.tagihanId,
+                                                    ),
+                                                  ),
+                                                ),
+                                                icon: const Icon(
+                                                    Icons.receipt_long_rounded,
+                                                    size: 18),
+                                                label: Text(
+                                                  'Transaksi & obat · ${trx.statusBayar.label}',
+                                                ),
+                                              );
+                                            }),
                                           ],
                                         ],
                                       ),

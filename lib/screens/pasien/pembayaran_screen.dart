@@ -9,10 +9,16 @@ import '../../config/app_theme.dart';
 import '../../models/klinik_models.dart';
 import '../../services/formatters.dart';
 import '../../state/klinik_controller.dart';
+import '../../widgets/sehati_motion.dart';
 import '../../widgets/sehati_widgets.dart';
 
-/// P29–P32 & P38–P41 · Detail tagihan & Pembayaran QRIS (timer realtime,
-/// perbesar QR untuk scan, salin nominal, unggah bukti dari galeri/kamera) & Tunai.
+/// P29–P32 & P38–P41 · Detail tagihan & Pembayaran QRIS interaktif 5 tahap:
+/// 1. Memilih QRIS -> tampil kode QRIS & nominal
+/// 2. Menunggu Pembayaran -> animasi banner status + timer 15:00
+/// 3. Simulasi scan QRIS mobile banking -> nominal otomatis terisi -> Bayar -> PIN
+/// 4. Validasi berhasil -> animasi centang "Pembayaran Berhasil" + status Lunas realtime
+/// 5. Validasi gagal -> animasi silang "Pembayaran Belum Berhasil" + opsi Coba Lagi
+/// Catatan: Validasi PIN hanya simulasi di memori UI (tidak pernah meminta/menyimpan PIN asli).
 class DetailTagihanScreen extends StatelessWidget {
   const DetailTagihanScreen({
     super.key,
@@ -140,7 +146,7 @@ class DetailTagihanScreen extends StatelessWidget {
                           const InfoBanner(
                             icon: Icons.check_circle_outline_rounded,
                             text:
-                                'Pembayaran telah dikonfirmasi lunas oleh petugas klinik. Simpan nomor tagihan sebagai referensi.',
+                                'Pembayaran telah dikonfirmasi lunas. Simpan nomor tagihan sebagai bukti pembayaran Anda.',
                             foreground: SehatiColors.successFg,
                             background: SehatiColors.successBg,
                           ),
@@ -173,7 +179,7 @@ class DetailTagihanScreen extends StatelessWidget {
                           InfoBanner(
                             icon: Icons.cancel_outlined,
                             text:
-                                'Bukti QRIS ditolak: "${latest?.alasanPenolakan ?? 'Periksa kembali bukti Anda.'}" — Silakan unggah ulang bukti pembayaran.',
+                                'Bukti QRIS ditolak: "${latest?.alasanPenolakan ?? 'Periksa kembali bukti Anda.'}" — Silakan bayar ulang via QRIS.',
                             foreground: SehatiColors.errorFg,
                             background: SehatiColors.errorBg,
                           ),
@@ -181,7 +187,7 @@ class DetailTagihanScreen extends StatelessWidget {
                           const InfoBanner(
                             icon: Icons.info_outline_rounded,
                             text:
-                                'Pilih scan QRIS atau bayar tunai di loket klinik untuk menyelesaikan tagihan.',
+                                'Pilih QRIS untuk pembayaran instan interaktif atau bayar tunai di loket klinik.',
                           ),
                         ],
                         const SizedBox(height: 16),
@@ -198,11 +204,7 @@ class DetailTagihanScreen extends StatelessWidget {
                               ),
                             ),
                             icon: const Icon(Icons.qr_code_2_rounded),
-                            label: Text(
-                              tagihan.statusBayar == StatusBayar.ditolak
-                                  ? 'Unggah ulang bukti QRIS'
-                                  : 'Bayar dengan QRIS',
-                            ),
+                            label: const Text('Bayar dengan QRIS'),
                           ),
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
@@ -241,7 +243,12 @@ class DetailTagihanScreen extends StatelessWidget {
                                                   .copyWith(fontSize: 13.5),
                                             ),
                                           ),
-                                          StatusBadge.pembayaran(a.status),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            fit: FlexFit.loose,
+                                            child: StatusBadge.pembayaran(
+                                                a.status),
+                                          ),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
@@ -260,7 +267,9 @@ class DetailTagihanScreen extends StatelessWidget {
                                           ),
                                         ),
                                       ],
-                                      if (a.metode == MetodeBayar.qris) ...[
+                                      if (a.metode == MetodeBayar.qris &&
+                                          a.buktiPath != null &&
+                                          a.buktiPath!.isNotEmpty) ...[
                                         const SizedBox(height: 10),
                                         SehatiProofPreview(
                                           buktiPath: a.buktiPath,
@@ -289,8 +298,11 @@ class DetailTagihanScreen extends StatelessWidget {
   }
 }
 
-/// Layar Pembayaran QRIS lengkap seperti aplikasi pembayaran nyata:
-/// timer mundur 15 menit, perbesar QR, salin nominal, unggah bukti dari galeri/kamera.
+/// Layar Pembayaran QRIS interaktif 5 tahap:
+/// Banner animasi "Menunggu Pembayaran" + timer 15:00 + scan simulasi garis laser
+/// + sheet Mobile Banking (nominal otomatis terisi + tombol Bayar + keypad PIN simulasi)
+/// + dialog animasi Berhasil (centang) / Gagal (silang + Coba Lagi)
+/// + opsi unggah bukti manual (Galeri/Kamera) tetap tersedia.
 class QrisPaymentScreen extends StatefulWidget {
   const QrisPaymentScreen({
     super.key,
@@ -305,13 +317,21 @@ class QrisPaymentScreen extends StatefulWidget {
   State<QrisPaymentScreen> createState() => _QrisPaymentScreenState();
 }
 
-class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
+class _QrisPaymentScreenState extends State<QrisPaymentScreen>
+    with SingleTickerProviderStateMixin {
   String? _selectedPath;
   String? _selectedName;
   int _selectedSizeKb = 0;
   bool _sending = false;
+  bool _scanning = false;
+  bool _showManualUpload = false;
   late Timer _countdownTimer;
   int _secondsLeft = 15 * 60;
+
+  late final AnimationController _scanAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
 
   @override
   void initState() {
@@ -320,6 +340,8 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
       if (!mounted) return;
       if (_secondsLeft > 0) {
         setState(() => _secondsLeft--);
+      } else {
+        _countdownTimer.cancel();
       }
     });
   }
@@ -327,6 +349,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
   @override
   void dispose() {
     _countdownTimer.cancel();
+    _scanAnim.dispose();
     super.dispose();
   }
 
@@ -334,6 +357,28 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
     final m = (_secondsLeft ~/ 60).toString().padLeft(2, '0');
     final s = (_secondsLeft % 60).toString().padLeft(2, '0');
     return '$m:$s';
+  }
+
+  void _resetTimer() {
+    setState(() => _secondsLeft = 15 * 60);
+    _countdownTimer.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_secondsLeft > 0) {
+        setState(() => _secondsLeft--);
+      } else {
+        _countdownTimer.cancel();
+      }
+    });
+  }
+
+  Future<void> _copyNominal() async {
+    await Clipboard.setData(ClipboardData(text: '${widget.tagihan.total}'));
+    if (!mounted) return;
+    showSehatiSnackBar(
+      context,
+      'Nominal ${SehatiFormat.rupiah(widget.tagihan.total)} disalin.',
+    );
   }
 
   void _showFullQr() {
@@ -365,19 +410,20 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
               const SizedBox(height: 16),
               Image.asset(
                 'assets/images/qris_simulasi.png',
-                width: 260,
-                height: 260,
+                width: 240,
+                height: 240,
                 fit: BoxFit.contain,
               ),
               const SizedBox(height: 10),
-              Text(
-                widget.tagihan.nomorTagihan,
-                style: SehatiTheme.caption,
-              ),
+              Text(widget.tagihan.nomorTagihan, style: SehatiTheme.caption),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Tutup'),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _startSimulatedScan();
+                },
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                label: const Text('Pindai dengan Mobile Banking'),
               ),
             ],
           ),
@@ -386,12 +432,99 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
     );
   }
 
-  Future<void> _copyNominal() async {
-    await Clipboard.setData(ClipboardData(text: '${widget.tagihan.total}'));
+  Future<void> _startSimulatedScan() async {
+    if (_scanning) return;
+    if (_secondsLeft <= 0) {
+      await _showFailureDialog(
+        reason: 'Waktu pembayaran telah habis. Silakan buat ulang sesi QRIS.',
+        resetOnRetry: true,
+      );
+      return;
+    }
+
+    setState(() => _scanning = true);
+    _scanAnim.repeat(reverse: true);
+    await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted) return;
-    showSehatiSnackBar(
-      context,
-      'Nominal ${SehatiFormat.rupiah(widget.tagihan.total)} disalin.',
+    _scanAnim.stop();
+    setState(() => _scanning = false);
+
+    final result = await showModalBottomSheet<_SimPayOutcome>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: SehatiColors.warmWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _MobileBankingQrisSheet(tagihan: widget.tagihan),
+    );
+
+    if (!mounted || result == null) return;
+
+    if (result == _SimPayOutcome.success) {
+      setState(() => _sending = true);
+      final saveRes = await widget.controller.completeQrisSimulation(
+        tagihan: widget.tagihan,
+      );
+      if (!mounted) return;
+      setState(() => _sending = false);
+      if (!saveRes.isOk) {
+        await _showFailureDialog(reason: saveRes.message);
+        return;
+      }
+      _countdownTimer.cancel();
+      await _showSuccessDialog();
+    } else if (result == _SimPayOutcome.wrongPin) {
+      await _showFailureDialog(
+        reason:
+            'PIN simulasi belum sesuai. Gunakan kode 123456 pada simulasi ini. Saldo Anda tidak terpotong.',
+      );
+    } else if (result == _SimPayOutcome.failed) {
+      await _showFailureDialog(
+        reason:
+            'Transaksi dibatalkan atau gagal diproses oleh layanan pembayaran. Silakan coba lagi.',
+      );
+    }
+  }
+
+  Future<void> _showSuccessDialog() async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _QrisResultDialog(
+        isSuccess: true,
+        title: 'Pembayaran Berhasil',
+        message:
+            'Tagihan ${widget.tagihan.nomorTagihan} sebesar ${SehatiFormat.rupiah(widget.tagihan.total)} telah lunas via QRIS.',
+        primaryLabel: 'Selesai',
+        onPrimary: () {
+          Navigator.pop(ctx);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  Future<void> _showFailureDialog({
+    required String reason,
+    bool resetOnRetry = false,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _QrisResultDialog(
+        isSuccess: false,
+        title: 'Pembayaran Belum Berhasil',
+        message: reason,
+        primaryLabel: 'Coba Lagi',
+        secondaryLabel: 'Tutup',
+        onPrimary: () {
+          Navigator.pop(ctx);
+          if (resetOnRetry) _resetTimer();
+          _startSimulatedScan();
+        },
+        onSecondary: () => Navigator.pop(ctx),
+      ),
     );
   }
 
@@ -412,7 +545,6 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
           _selectedName = picked.name;
           _selectedSizeKb = (bytes.length / 1024).ceil();
         });
-        return;
       }
     } catch (_) {
       if (!mounted) return;
@@ -442,6 +574,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final expired = _secondsLeft <= 0;
     return Scaffold(
       backgroundColor: SehatiColors.ivory,
       body: Column(
@@ -453,56 +586,170 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('QRIS · BAYAR INSTAN',
-                                  style: SehatiTheme.eyebrow),
-                              Text('Pembayaran QRIS',
-                                  style: SehatiTheme.pageTitle),
-                            ],
-                          ),
+                    // Tahap 2: Banner animasi "Menunggu Pembayaran" tepat di bagian atas
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: expired
+                            ? SehatiColors.errorBg
+                            : SehatiColors.warningBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: (expired
+                                  ? SehatiColors.errorFg
+                                  : SehatiColors.warningFg)
+                              .withValues(alpha: 0.28),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: SehatiColors.warningBg,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.timer_outlined,
-                                  size: 15, color: SehatiColors.warningFg),
-                              const SizedBox(width: 4),
-                              Text(
-                                _timerLabel,
-                                style: SehatiTheme.label.copyWith(
-                                  fontSize: 12.5,
-                                  color: SehatiColors.warningFg,
-                                  fontWeight: FontWeight.w600,
+                      ),
+                      child: Row(
+                        children: [
+                          if (expired)
+                            const Icon(Icons.timer_off_outlined,
+                                color: SehatiColors.errorFg, size: 22)
+                          else
+                            const SehatiPulseDot(
+                              color: SehatiColors.warningFg,
+                              size: 9,
+                            ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  expired
+                                      ? 'Waktu Pembayaran Habis'
+                                      : _scanning
+                                          ? 'Memindai Kode QRIS...'
+                                          : 'Menunggu Pembayaran',
+                                  style: SehatiTheme.bodyStrong.copyWith(
+                                    fontSize: 13.5,
+                                    color: expired
+                                        ? SehatiColors.errorFg
+                                        : SehatiColors.warningFg,
+                                  ),
                                 ),
-                              ),
-                            ],
+                                Text(
+                                  expired
+                                      ? 'Ketuk Coba Lagi untuk memperbarui sesi QRIS.'
+                                      : 'Pindai QRIS di bawah untuk melunasi tagihan.',
+                                  style: SehatiTheme.caption.copyWith(
+                                    fontSize: 11.5,
+                                    color: expired
+                                        ? SehatiColors.errorFg
+                                        : SehatiColors.warningFg,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: SehatiColors.warmWhite,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              _timerLabel,
+                              style: SehatiTheme.label.copyWith(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: expired
+                                    ? SehatiColors.errorFg
+                                    : SehatiColors.warningFg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 14),
 
-                    // Kartu QRIS interaktif (ketuk untuk perbesar)
+                    Text('Pembayaran QRIS', style: SehatiTheme.pageTitle),
+                    Text(
+                      '${widget.tagihan.nomorTagihan} · Klinik Sehati',
+                      style: SehatiTheme.caption,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Tahap 1: Kartu QRIS + nominal otomatis + efek laser scan saat memindai
                     GestureDetector(
-                      onTap: _showFullQr,
-                      child: SimulatedQrisCard(
-                        nomorTagihan: widget.tagihan.nomorTagihan,
-                        total: widget.tagihan.total,
+                      onTap: _startSimulatedScan,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SimulatedQrisCard(
+                            nomorTagihan: widget.tagihan.nomorTagihan,
+                            total: widget.tagihan.total,
+                          ),
+                          if (_scanning)
+                            Positioned.fill(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                    SehatiTheme.radiusCard),
+                                child: AnimatedBuilder(
+                                  animation: _scanAnim,
+                                  builder: (context, _) {
+                                    return Container(
+                                      color: SehatiColors.leafGreen
+                                          .withValues(alpha: 0.08),
+                                      alignment: Alignment(
+                                        0,
+                                        -0.7 + (_scanAnim.value * 1.4),
+                                      ),
+                                      child: Container(
+                                        height: 3.5,
+                                        margin: const EdgeInsets.symmetric(
+                                            horizontal: 38),
+                                        decoration: BoxDecoration(
+                                          color: SehatiColors.leafGreen,
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: SehatiColors.leafGreen,
+                                              blurRadius: 10,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
+
+                    // CTA Utama Tahap 3: Simulasi Pindai Mobile Banking
+                    FilledButton.icon(
+                      onPressed: (_sending || _scanning)
+                          ? null
+                          : _startSimulatedScan,
+                      icon: _scanning
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: SehatiColors.warmWhite,
+                              ),
+                            )
+                          : const Icon(Icons.qr_code_scanner_rounded),
+                      label: Text(
+                        _sending
+                            ? 'Memvalidasi pembayaran...'
+                            : _scanning
+                                ? 'Memindai QRIS...'
+                                : 'Pindai QRIS (Mobile Banking)',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
@@ -528,23 +775,26 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Langkah pembayaran singkat & jelas
+                    // Langkah singkat alur QRIS
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Cara membayar',
+                            Text('Tahapan pembayaran QRIS',
                                 style: SehatiTheme.bodyStrong),
                             const SizedBox(height: 6),
                             Text(
-                              '1. Scan QRIS di atas dengan e-wallet atau m-banking.\n2. Pastikan nominal sesuai ${SehatiFormat.rupiah(widget.tagihan.total)}.\n3. Unggah screenshot bukti bayar dari galeri di bawah.',
+                              '1. Ketuk "Pindai QRIS" untuk membuka mobile banking simulasi.\n'
+                              '2. Nominal ${SehatiFormat.rupiah(widget.tagihan.total)} terisi otomatis.\n'
+                              '3. Tekan Bayar lalu masukkan PIN simulasi (123456).\n'
+                              '4. Status tagihan langsung berubah Lunas secara otomatis.',
                               style: SehatiTheme.body.copyWith(
-                                fontSize: 13.5,
-                                height: 1.5,
+                                fontSize: 13,
+                                height: 1.55,
                                 color: SehatiColors.slateGreen,
                               ),
                             ),
@@ -552,61 +802,487 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
 
-                    if (_selectedName != null) ...[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    // Opsi sekunder yang tetap dipertahankan: Unggah bukti galeri/kamera
+                    Card(
+                      child: Column(
                         children: [
-                          Text('Pratinjau bukti bayar',
-                              style: SehatiTheme.sectionTitle),
-                          if (_selectedSizeKb > 0)
-                            Text('$_selectedSizeKb KB',
-                                style: SehatiTheme.caption),
+                          InkWell(
+                            borderRadius:
+                                BorderRadius.circular(SehatiTheme.radiusCard),
+                            onTap: () => setState(
+                                () => _showManualUpload = !_showManualUpload),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.upload_file_outlined,
+                                      color: SehatiColors.leafGreen, size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Unggah bukti transfer manual',
+                                      style: SehatiTheme.label.copyWith(
+                                        color: SehatiColors.forestInk,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    _showManualUpload
+                                        ? Icons.keyboard_arrow_up_rounded
+                                        : Icons.keyboard_arrow_down_rounded,
+                                    color: SehatiColors.leafGreen,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (_showManualUpload)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Divider(height: 10),
+                                  if (_selectedName != null) ...[
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text('Pratinjau bukti',
+                                            style: SehatiTheme.bodyStrong),
+                                        if (_selectedSizeKb > 0)
+                                          Text('$_selectedSizeKb KB',
+                                              style: SehatiTheme.caption),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    SehatiProofPreview(
+                                      buktiPath: _selectedPath,
+                                      buktiLabel: _selectedName,
+                                      nomorTagihan:
+                                          widget.tagihan.nomorTagihan,
+                                      total: widget.tagihan.total,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    FilledButton.icon(
+                                      onPressed: _sending ? null : _sendProof,
+                                      icon: const Icon(Icons.send_rounded),
+                                      label: Text(_sending
+                                          ? 'Mengirim bukti...'
+                                          : 'Kirim bukti ke admin'),
+                                    ),
+                                    const SizedBox(height: 6),
+                                  ],
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(
+                                              minimumSize:
+                                                  const Size.fromHeight(42)),
+                                          onPressed: () =>
+                                              _pickProof(ImageSource.gallery),
+                                          icon: const Icon(
+                                              Icons.photo_library_outlined,
+                                              size: 17),
+                                          label: const Text('Galeri'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(
+                                              minimumSize:
+                                                  const Size.fromHeight(42)),
+                                          onPressed: () =>
+                                              _pickProof(ImageSource.camera),
+                                          icon: const Icon(
+                                              Icons.camera_alt_outlined,
+                                              size: 17),
+                                          label: const Text('Kamera'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      SehatiProofPreview(
-                        buktiPath: _selectedPath,
-                        buktiLabel: _selectedName,
-                        nomorTagihan: widget.tagihan.nomorTagihan,
-                        total: widget.tagihan.total,
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        onPressed: _sending ? null : _sendProof,
-                        icon: const Icon(Icons.send_rounded),
-                        label: Text(
-                          _sending
-                              ? 'Mengirim bukti...'
-                              : 'Konfirmasi & Kirim Bukti',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => _pickProof(ImageSource.gallery),
-                        icon: const Icon(Icons.swap_horiz_rounded),
-                        label: const Text('Ganti foto dari galeri'),
-                      ),
-                    ] else ...[
-                      FilledButton.icon(
-                        onPressed: () => _pickProof(ImageSource.gallery),
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Pilih foto bukti dari galeri'),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => _pickProof(ImageSource.camera),
-                        icon: const Icon(Icons.camera_alt_outlined),
-                        label: const Text('Ambil foto bukti kamera'),
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+enum _SimPayOutcome { success, wrongPin, failed }
+
+/// Bottom sheet simulasi Mobile Banking (konfirmasi nominal otomatis -> PIN 6 digit).
+/// Tidak pernah meminta atau menyimpan PIN asli pengguna.
+class _MobileBankingQrisSheet extends StatefulWidget {
+  const _MobileBankingQrisSheet({required this.tagihan});
+
+  final Tagihan tagihan;
+
+  @override
+  State<_MobileBankingQrisSheet> createState() =>
+      _MobileBankingQrisSheetState();
+}
+
+class _MobileBankingQrisSheetState extends State<_MobileBankingQrisSheet> {
+  static const String _simPinCode = '123456';
+  int _phase = 0; // 0: Konfirmasi nominal otomatis, 1: Input PIN simulasi
+  String _pin = '';
+  bool _verifying = false;
+
+  void _tapDigit(String digit) {
+    if (_verifying || _pin.length >= 6) return;
+    setState(() => _pin += digit);
+    if (_pin.length == 6) {
+      _verifyPin();
+    }
+  }
+
+  void _backspace() {
+    if (_verifying || _pin.isEmpty) return;
+    setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  }
+
+  Future<void> _verifyPin() async {
+    setState(() => _verifying = true);
+    await Future<void>.delayed(const Duration(milliseconds: 520));
+    if (!mounted) return;
+    final entered = _pin;
+    _pin = ''; // Bersihkan langsung dari memori.
+    if (entered == _simPinCode) {
+      Navigator.pop(context, _SimPayOutcome.success);
+    } else {
+      Navigator.pop(context, _SimPayOutcome.wrongPin);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: _phase == 0 ? _buildConfirmPhase() : _buildPinPhase(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConfirmPhase() {
+    return Column(
+      key: const ValueKey('qris-phase-confirm'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: SehatiColors.softDivider,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            const Icon(Icons.account_balance_rounded,
+                color: SehatiColors.leafGreen),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Mobile Banking · QRIS',
+                style: SehatiTheme.sectionTitle,
+              ),
+            ),
+            SehatiCloseButton(onPressed: () => Navigator.pop(context)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: sehatiCardDecoration(
+            color: SehatiColors.softMint.withValues(alpha: 0.65),
+          ),
+          child: Column(
+            children: [
+              Text('Penerima Pembayaran', style: SehatiTheme.caption),
+              const SizedBox(height: 2),
+              Text('Klinik Sehati', style: SehatiTheme.sectionTitle),
+              Text(widget.tagihan.nomorTagihan, style: SehatiTheme.caption),
+              const Divider(height: 22),
+              Text('Nominal terisi otomatis',
+                  style: SehatiTheme.caption.copyWith(fontSize: 12)),
+              const SizedBox(height: 2),
+              Text(
+                SehatiFormat.rupiah(widget.tagihan.total),
+                style: SehatiTheme.pageTitle.copyWith(
+                  fontSize: 30,
+                  color: SehatiColors.leafGreen,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        const InfoBanner(
+          icon: Icons.security_rounded,
+          text:
+              'Ini adalah simulasi mobile banking. Jangan gunakan PIN perbankan asli Anda.',
+          foreground: SehatiColors.infoFg,
+          background: SehatiColors.infoBg,
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => setState(() => _phase = 1),
+          icon: const Icon(Icons.lock_open_rounded),
+          label: Text('Bayar ${SehatiFormat.rupiah(widget.tagihan.total)}'),
+        ),
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _SimPayOutcome.failed),
+          style: TextButton.styleFrom(foregroundColor: SehatiColors.errorFg),
+          child: const Text('Simulasi pembayaran gagal'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPinPhase() {
+    return Column(
+      key: const ValueKey('qris-phase-pin'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SehatiBackButton(onPressed: () {
+              if (!_verifying) {
+                setState(() {
+                  _pin = '';
+                  _phase = 0;
+                });
+              }
+            }),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Masukkan PIN Simulasi',
+                style: SehatiTheme.sectionTitle,
+              ),
+            ),
+            SehatiCloseButton(onPressed: () => Navigator.pop(context)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Gunakan kode 123456 untuk simulasi berhasil (PIN salah memicu gagal).',
+          textAlign: TextAlign.center,
+          style: SehatiTheme.caption.copyWith(fontSize: 12.5),
+        ),
+        const SizedBox(height: 18),
+        if (_verifying)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Center(
+              child: CircularProgressIndicator(color: SehatiColors.leafGreen),
+            ),
+          )
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(6, (i) {
+              final filled = i < _pin.length;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                margin: const EdgeInsets.symmetric(horizontal: 7),
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: filled
+                      ? SehatiColors.leafGreen
+                      : SehatiColors.warmWhite,
+                  border: Border.all(
+                    color: filled
+                        ? SehatiColors.leafGreen
+                        : SehatiColors.sageBorder,
+                    width: 1.8,
+                  ),
+                ),
+              );
+            }),
+          ),
+        const SizedBox(height: 20),
+        // Numeric keypad 3x4 rapi & aksesibel
+        for (final row in const [
+          ['1', '2', '3'],
+          ['4', '5', '6'],
+          ['7', '8', '9'],
+          ['', '0', 'del'],
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: row.map((key) {
+                if (key.isEmpty) {
+                  return const Expanded(child: SizedBox(height: 52));
+                }
+                final isDel = key == 'del';
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Material(
+                      color: isDel
+                          ? SehatiColors.softMint.withValues(alpha: 0.6)
+                          : SehatiColors.ivory,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => isDel ? _backspace() : _tapDigit(key),
+                        child: SizedBox(
+                          height: 52,
+                          child: Center(
+                            child: isDel
+                                ? const Icon(
+                                    Icons.backspace_outlined,
+                                    color: SehatiColors.forestInk,
+                                    size: 21,
+                                  )
+                                : Text(
+                                    key,
+                                    style: SehatiTheme.pageTitle.copyWith(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Dialog hasil pembayaran QRIS beranimasi (Centang Hijau / Silang Merah).
+class _QrisResultDialog extends StatelessWidget {
+  const _QrisResultDialog({
+    required this.isSuccess,
+    required this.title,
+    required this.message,
+    required this.primaryLabel,
+    required this.onPrimary,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
+
+  final bool isSuccess;
+  final String title;
+  final String message;
+  final String primaryLabel;
+  final VoidCallback onPrimary;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = isSuccess ? SehatiColors.leafGreen : SehatiColors.errorFg;
+    final bg = isSuccess ? SehatiColors.softMint : SehatiColors.errorBg;
+    return Dialog(
+      backgroundColor: SehatiColors.warmWhite,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.2, end: 1.0),
+                duration: const Duration(milliseconds: 520),
+                curve: Curves.elasticOut,
+                builder: (context, scale, child) => Transform.scale(
+                  scale: scale,
+                  child: child,
+                ),
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: fg.withValues(alpha: 0.3),
+                      width: 2.5,
+                    ),
+                  ),
+                  child: Icon(
+                    isSuccess ? Icons.check_rounded : Icons.close_rounded,
+                    color: fg,
+                    size: 46,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: SehatiTheme.pageTitle.copyWith(
+                fontSize: 21,
+                color: fg,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: SehatiTheme.body.copyWith(
+                fontSize: 13.5,
+                color: SehatiColors.slateGreen,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 22),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: fg),
+              onPressed: onPrimary,
+              child: Text(primaryLabel),
+            ),
+            if (secondaryLabel != null && onSecondary != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: onSecondary,
+                child: Text(secondaryLabel!),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
