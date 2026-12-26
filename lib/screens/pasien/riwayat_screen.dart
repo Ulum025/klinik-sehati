@@ -320,6 +320,7 @@ class DetailKunjunganScreen extends StatelessWidget {
         final attempts = tagihan != null
             ? controller.percobaanForTagihan(tagihan.tagihanId)
             : const <PercobaanPembayaran>[];
+        final obatList = controller.obatResepForReservasi(r.reservasiId);
         final history = controller.riwayatForReservasi(r.reservasiId);
 
         return Scaffold(
@@ -396,9 +397,46 @@ class DetailKunjunganScreen extends StatelessWidget {
                                       ? 'Ditutup (${SehatiFormat.dateTimeShort(r.ditutupAt!)})'
                                       : 'Belum ditutup',
                                 ),
+                                if (r.adaHasilPemeriksaan) ...[
+                                  const Divider(height: 22),
+                                  Text('Hasil pemeriksaan',
+                                      style: SehatiTheme.sectionTitle),
+                                  const SizedBox(height: 6),
+                                  if (r.diagnosis.isNotEmpty)
+                                    KeyValueRow(
+                                      label: 'Diagnosis',
+                                      value: r.diagnosis,
+                                      valueColor: SehatiColors.leafGreen,
+                                    ),
+                                  if (r.hasilPemeriksaan.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      r.hasilPemeriksaan,
+                                      style: SehatiTheme.body
+                                          .copyWith(fontSize: 13.5),
+                                    ),
+                                  ],
+                                  if (r.catatanDokter.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    InfoBanner(
+                                      icon: Icons.medical_information_outlined,
+                                      text: r.catatanDokter,
+                                      foreground: SehatiColors.leafGreen,
+                                      background: SehatiColors.softMint,
+                                    ),
+                                  ],
+                                ],
                               ],
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 14),
+                        SehatiObatListSection(
+                          items: obatList,
+                          title: 'Obat yang diberikan',
+                          initiallyExpanded: obatList.isNotEmpty,
+                          emptyText:
+                              'Belum ada obat resep yang tercatat untuk kunjungan ini.',
                         ),
                         if (tagihan != null) ...[
                           const SizedBox(height: 14),

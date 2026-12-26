@@ -126,93 +126,31 @@ class _AntreanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: pillBg,
               borderRadius: BorderRadius.circular(SehatiTheme.radiusControl),
+              border: Border.all(color: pillFg.withValues(alpha: 0.22)),
             ),
-            child: Text(
-              res.status.label,
-              style: SehatiTheme.button.copyWith(color: pillFg),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-            decoration: BoxDecoration(
-              color: SehatiColors.leafGreen,
-              borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'NOMOR ANDA',
-                  style: SehatiTheme.eyebrow.copyWith(
-                    color: SehatiColors.warmWhite,
-                    fontSize: 13.5,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  res.nomorAntrean,
-                  style: SehatiTheme.pageTitle.copyWith(
-                    fontSize: 52,
-                    fontWeight: FontWeight.w600,
-                    color: SehatiColors.warmWhite,
-                    height: 1.08,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  poli?.nama ?? '-',
-                  style: SehatiTheme.sectionTitle.copyWith(
-                    color: SehatiColors.warmWhite,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  dokter?.nama ?? '-',
-                  style: SehatiTheme.body.copyWith(
-                    color: SehatiColors.softMint,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                key: ValueKey('st-pill-${res.status.code}'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: pillBg,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(bannerIcon, color: pillFg, size: 22),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(headline, style: SehatiTheme.bodyStrong),
-                        const SizedBox(height: 4),
-                        Text(
-                          detail,
-                          style: SehatiTheme.body.copyWith(
-                            fontSize: 14,
-                            color: SehatiColors.forestInk,
-                          ),
-                        ),
-                      ],
+                  Icon(bannerIcon, color: pillFg, size: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    res.status.label.toUpperCase(),
+                    style: SehatiTheme.button.copyWith(
+                      color: pillFg,
+                      letterSpacing: 0.6,
+                      fontSize: 13.5,
                     ),
                   ),
                 ],
@@ -220,25 +158,196 @@ class _AntreanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            'Perkiraan dipanggil: ${res.jam} · Penjamin ${res.penjamin.label}',
-            textAlign: TextAlign.center,
-            style: SehatiTheme.label.copyWith(
-              color: SehatiColors.leafGreen,
-              fontSize: 13.5,
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: res.status == AntreanStatus.dipanggil
+                    ? const [Color(0xFF17645B), Color(0xFF0E4942)]
+                    : const [Color(0xFF17645B), Color(0xFF1F7B70)],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x2817645B),
+                  blurRadius: 18,
+                  offset: Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  'NOMOR ANTREAN ANDA',
+                  textAlign: TextAlign.center,
+                  style: SehatiTheme.eyebrow.copyWith(
+                    color: SehatiColors.softMint,
+                    fontSize: 12.5,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  transitionBuilder: (child, anim) => ScaleTransition(
+                    scale: Tween<double>(begin: 0.92, end: 1.0).animate(anim),
+                    child: FadeTransition(opacity: anim, child: child),
+                  ),
+                  child: Text(
+                    res.nomorAntrean,
+                    key: ValueKey('num-${res.nomorAntrean}-${res.status.code}'),
+                    textAlign: TextAlign.center,
+                    style: SehatiTheme.pageTitle.copyWith(
+                      fontSize: 66,
+                      fontWeight: FontWeight.w700,
+                      color: SehatiColors.warmWhite,
+                      height: 1.0,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: SehatiColors.warmWhite.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    poli?.nama ?? '-',
+                    textAlign: TextAlign.center,
+                    style: SehatiTheme.bodyStrong.copyWith(
+                      color: SehatiColors.warmWhite,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  dokter?.nama ?? '-',
+                  textAlign: TextAlign.center,
+                  style: SehatiTheme.body.copyWith(
+                    color: SehatiColors.softMint,
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  res.status == AntreanStatus.dipanggil
+                      ? 'Silakan masuk ruang periksa sekarang'
+                      : res.status == AntreanStatus.selesai
+                          ? 'Kunjungan telah selesai'
+                          : (ahead == 0
+                              ? 'Anda berada di urutan terdepan'
+                              : '$ahead pasien di depan Anda'),
+                  textAlign: TextAlign.center,
+                  style: SehatiTheme.caption.copyWith(
+                    color: SehatiColors.warmWhite.withValues(alpha: 0.92),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
-          FilledButton(
-            onPressed: () async {
-              await controller.refreshFromDb();
-              if (!context.mounted) return;
-              showSehatiSnackBar(
-                context,
-                'Status antrean berhasil diperbarui.',
-              );
-            },
-            child: const Text('Perbarui antrean'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  SehatiQueueStepper(status: res.status),
+                  const Divider(height: 20),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: pillBg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(bannerIcon, color: pillFg, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(headline, style: SehatiTheme.bodyStrong),
+                            const SizedBox(height: 2),
+                            Text(
+                              detail,
+                              style: SehatiTheme.caption.copyWith(
+                                fontSize: 13,
+                                color: SehatiColors.forestInk,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Jadwal ${SehatiFormat.dateCompact(res.tanggal)} · ${res.jam} · ${res.penjamin.label}',
+                    textAlign: TextAlign.center,
+                    style: SehatiTheme.caption.copyWith(
+                      color: SehatiColors.leafGreen,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46)),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DetailKunjunganScreen(
+                        controller: controller,
+                        reservasiId: res.reservasiId,
+                        onBuatReservasiLagi: onOpenRiwayat,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.assignment_outlined, size: 18),
+                  label: const Text('Info kunjungan'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46)),
+                  onPressed: () async {
+                    await controller.refreshFromDb();
+                    if (!context.mounted) return;
+                    showSehatiSnackBar(
+                      context,
+                      'Status antrean berhasil disegarkan.',
+                    );
+                  },
+                  icon: const Icon(Icons.refresh_rounded,
+                      size: 18, color: SehatiColors.leafGreen),
+                  label: const Text('Segarkan'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           Row(

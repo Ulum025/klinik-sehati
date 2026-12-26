@@ -97,14 +97,26 @@ class ProfilPasienScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      user?.telepon ?? '-',
-                      style: SehatiTheme.body.copyWith(fontSize: 13.5),
+                    if (profile?.tanggalLahir != null)
+                      KeyValueRow(
+                        label: 'Tanggal lahir',
+                        value: SehatiFormat.dateLong(profile!.tanggalLahir!),
+                      ),
+                    KeyValueRow(
+                      label: 'Nomor ponsel',
+                      value: (profile?.telepon.isNotEmpty == true)
+                          ? profile!.telepon
+                          : (user?.telepon ?? '-'),
                     ),
-                    Text(
-                      user?.email ?? '-',
-                      style: SehatiTheme.body.copyWith(fontSize: 13.5),
+                    KeyValueRow(
+                      label: 'Alamat surel',
+                      value: user?.email ?? '-',
                     ),
+                    if (profile?.alamat.isNotEmpty == true)
+                      KeyValueRow(
+                        label: 'Alamat',
+                        value: profile!.alamat,
+                      ),
                   ],
                 ),
               ),

@@ -77,7 +77,7 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -89,26 +89,21 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            hintText: 'Cari nama dokter atau poli',
-                            suffixIcon: _query.isNotEmpty
-                                ? IconButton(
-                                    tooltip: 'Hapus pencarian',
-                                    icon: const Icon(Icons.close_rounded),
-                                    onPressed: () =>
-                                        setState(() => _query = ''),
-                                  )
-                                : null,
-                          ),
-                          onChanged: (v) => setState(() => _query = v),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Data dokter', style: SehatiTheme.pageTitle),
+                            Text(
+                              '${list.length} dokter · ketuk untuk detail & jadwal',
+                              style: SehatiTheme.caption,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 10),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 50),
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                         ),
                         onPressed: () => _openForm(),
                         icon: const Icon(Icons.add_rounded, size: 18),
@@ -116,12 +111,20 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    kata.isEmpty
-                        ? 'Geser kartu ke kiri untuk hapus/nonaktifkan · ketuk untuk ubah'
-                        : '${list.length} hasil untuk “$_query”',
-                    style: SehatiTheme.caption.copyWith(fontSize: 12),
+                  const SizedBox(height: 12),
+                  TextField(
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      hintText: 'Cari nama dokter atau poli',
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Hapus pencarian',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => setState(() => _query = ''),
+                            )
+                          : null,
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
                   ),
                 ],
               ),
@@ -144,18 +147,20 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
                       all.isEmpty ? _openForm() : setState(() => _query = ''),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 36),
                   itemCount: list.length,
                   itemBuilder: (context, i) {
                     final d = list[i];
                     final poli = widget.controller.poliById(d.poliId);
+                    final jadwals =
+                        widget.controller.jadwalForDokter(d.dokterId);
                     return Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
                             maxWidth: SehatiTheme.maxContentWidth),
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: Dismissible(
                             key: ValueKey(d.dokterId),
                             direction: DismissDirection.endToStart,
@@ -188,81 +193,108 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
                               ),
                             ),
                             child: Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        SehatiDokterAvatar(
-                                          nama: d.nama,
-                                          fotoPath: d.fotoPath,
-                                          width: 56,
-                                          height: 64,
-                                        ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Nama dokter',
-                                                style: SehatiTheme.caption
-                                                    .copyWith(fontSize: 12),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(d.nama,
-                                                  style:
-                                                      SehatiTheme.bodyStrong),
-                                            ],
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Hapus dokter',
-                                          icon: const Icon(
-                                              Icons.delete_outline_rounded,
-                                              color: SehatiColors.errorFg),
-                                          onPressed: () =>
-                                              _deleteWithConfirm(d),
-                                        ),
-                                      ],
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                    SehatiTheme.radiusCard),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AdminDetailDokterScreen(
+                                      controller: widget.controller,
+                                      dokterId: d.dokterId,
                                     ),
-                                    const SizedBox(height: 12),
-                                    KeyValueRow(
-                                      label: 'Poli',
-                                      value: poli?.nama ?? '-',
-                                    ),
-                                    KeyValueRow(
-                                      label: 'Tarif',
-                                      value:
-                                          '${SehatiFormat.rupiah(d.biaya)} · ${d.pengalamanTahun} thn',
-                                    ),
-                                    KeyValueRow(
-                                      label: 'Status',
-                                      value: d.aktif ? 'Aktif' : 'Nonaktif',
-                                      valueColor: d.aktif
-                                          ? SehatiColors.leafGreen
-                                          : SehatiColors.warningFg,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    SizedBox(
-                                      height: 44,
-                                      child: FilledButton(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor:
-                                              SehatiColors.softMint,
-                                          foregroundColor:
-                                              SehatiColors.leafGreen,
-                                          minimumSize:
-                                              const Size.fromHeight(44),
-                                        ),
-                                        onPressed: () => _openForm(d),
-                                        child: const Text('Ubah'),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SehatiDokterAvatar(
+                                        nama: d.nama,
+                                        fotoPath: d.fotoPath,
+                                        width: 68,
+                                        height: 82,
+                                        radius: 14,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    d.nama,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: SehatiTheme
+                                                        .bodyStrong
+                                                        .copyWith(fontSize: 15),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Flexible(
+                                                  fit: FlexFit.loose,
+                                                  child: d.aktif
+                                                      ? StatusBadge.success(
+                                                          'Aktif')
+                                                      : StatusBadge.warning(
+                                                          'Nonaktif'),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${d.spesialisasi} · ${poli?.nama ?? '-'}',
+                                              style: SehatiTheme.caption
+                                                  .copyWith(
+                                                color: SehatiColors.leafGreen,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              '${d.pengalamanTahun} thn · Mulai ${SehatiFormat.rupiah(d.biaya)}',
+                                              style: SehatiTheme.caption
+                                                  .copyWith(fontSize: 12.5),
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    '${jadwals.where((j) => j.aktif).length} jadwal aktif',
+                                                    style: SehatiTheme.label
+                                                        .copyWith(
+                                                      fontSize: 12,
+                                                      color: SehatiColors
+                                                          .slateGreen,
+                                                    ),
+                                                  ),
+                                                ),
+                                                TextButton(
+                                                  style: TextButton.styleFrom(
+                                                    minimumSize:
+                                                        const Size(0, 32),
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 10),
+                                                  ),
+                                                  onPressed: () => _openForm(d),
+                                                  child: const Text('Ubah'),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -274,6 +306,235 @@ class _AdminDokterScreenState extends State<AdminDokterScreen> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Detail dokter terhubung: identitas + foto besar + kelola jadwal praktik langsung.
+class AdminDetailDokterScreen extends StatelessWidget {
+  const AdminDetailDokterScreen({
+    super.key,
+    required this.controller,
+    required this.dokterId,
+  });
+
+  final KlinikController controller;
+  final String dokterId;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final d = controller.dokterById(dokterId);
+        if (d == null) {
+          return Scaffold(
+            backgroundColor: SehatiColors.ivory,
+            body: Column(
+              children: [
+                SehatiAppHeader(onBack: () => Navigator.pop(context)),
+                const Expanded(
+                  child: EmptyStateView(
+                    icon: Icons.error_outline_rounded,
+                    title: 'Dokter tidak ditemukan',
+                    message: 'Data dokter ini tidak lagi tersedia.',
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final poli = controller.poliById(d.poliId);
+        final jadwals = controller.jadwalForDokter(d.dokterId);
+
+        Future<void> openJadwalForm([JadwalPraktik? existing]) async {
+          final saved = await Navigator.push<JadwalPraktik>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => JadwalFormScreen(
+                controller: controller,
+                jadwal: existing,
+                initialDokterId: d.dokterId,
+              ),
+            ),
+          );
+          if (saved == null || !context.mounted) return;
+          final res = await controller.saveJadwal(saved);
+          if (!context.mounted) return;
+          showSehatiSnackBar(context, res.message, isError: !res.isOk);
+        }
+
+        return Scaffold(
+          backgroundColor: SehatiColors.ivory,
+          body: Column(
+            children: [
+              SehatiAppHeader(onBack: () => Navigator.pop(context)),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: ResponsiveBody(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Detail dokter', style: SehatiTheme.pageTitle),
+                        const SizedBox(height: 12),
+                        Container(
+                          decoration: sehatiCardDecoration(),
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SehatiDokterAvatar(
+                                    nama: d.nama,
+                                    fotoPath: d.fotoPath,
+                                    width: 78,
+                                    height: 94,
+                                    radius: 16,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(d.nama,
+                                            style: SehatiTheme.sectionTitle),
+                                        Text(
+                                          '${d.spesialisasi} · ${poli?.nama ?? '-'}',
+                                          style: SehatiTheme.caption.copyWith(
+                                            color: SehatiColors.leafGreen,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        d.aktif
+                                            ? StatusBadge.success('Praktik aktif')
+                                            : StatusBadge.warning('Nonaktif'),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 24),
+                              KeyValueRow(label: 'Nomor SIP', value: d.nomorSip),
+                              KeyValueRow(
+                                label: 'Pengalaman',
+                                value: '${d.pengalamanTahun} tahun',
+                              ),
+                              KeyValueRow(
+                                label: 'Tarif pemeriksaan',
+                                value: SehatiFormat.rupiah(d.biaya),
+                                strong: true,
+                              ),
+                              KeyValueRow(
+                                label: 'Telepon',
+                                value: d.telepon.isEmpty ? '-' : d.telepon,
+                              ),
+                              KeyValueRow(
+                                label: 'Surel',
+                                value: d.email.isEmpty ? '-' : d.email,
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final saved = await Navigator.push<Dokter>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => DokterFormScreen(
+                                        controller: controller,
+                                        dokter: d,
+                                      ),
+                                    ),
+                                  );
+                                  if (saved == null || !context.mounted) return;
+                                  final res =
+                                      await controller.saveDokter(saved);
+                                  if (!context.mounted) return;
+                                  showSehatiSnackBar(context, res.message,
+                                      isError: !res.isOk);
+                                },
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                label: const Text('Ubah data & foto dokter'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        SectionHeader(
+                          title: 'Jadwal praktik (${jadwals.length})',
+                          actionLabel: '+ Tambah jadwal',
+                          onAction: () => openJadwalForm(),
+                        ),
+                        const SizedBox(height: 8),
+                        if (jadwals.isEmpty)
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Column(
+                                children: [
+                                  const Text(
+                                      'Belum ada jadwal praktik untuk dokter ini.'),
+                                  const SizedBox(height: 10),
+                                  FilledButton.icon(
+                                    onPressed: () => openJadwalForm(),
+                                    icon: const Icon(Icons.add_rounded),
+                                    label: const Text('Tambah jadwal'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          ...jadwals.map((j) {
+                            final sisa =
+                                controller.remainingKuotaForJadwal(j);
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Card(
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.all(14),
+                                  leading: Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: SehatiColors.softMint,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(
+                                      Icons.calendar_today_rounded,
+                                      color: SehatiColors.leafGreen,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  title: Text(
+                                    '${SehatiFormat.dateLong(j.tanggal)} · ${j.rentangJam}',
+                                    style: SehatiTheme.bodyStrong
+                                        .copyWith(fontSize: 13.5),
+                                  ),
+                                  subtitle: Text(
+                                    '${j.hari} · Kuota ${j.kuota} (Sisa $sisa)${j.aktif ? '' : ' · Nonaktif'}',
+                                    style: SehatiTheme.caption,
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.edit_outlined,
+                                    color: SehatiColors.leafGreen,
+                                  ),
+                                  onTap: () => openJadwalForm(j),
+                                ),
+                              ),
+                            );
+                          }),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -388,13 +649,23 @@ class _DokterFormScreenState extends State<DokterFormScreen> {
   Widget build(BuildContext context) {
     final isEdit = widget.dokter != null;
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Ubah dokter' : 'Tambah dokter')),
-      body: SingleChildScrollView(
-        child: ResponsiveBody(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Form(
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(onBack: () => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResponsiveBody(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(isEdit ? 'Ubah dokter' : 'Tambah dokter',
+                        style: SehatiTheme.pageTitle),
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -613,7 +884,12 @@ class _DokterFormScreenState extends State<DokterFormScreen> {
               ),
             ),
           ),
-        ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -696,7 +972,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -708,26 +984,22 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            hintText: 'Cari dokter, poli, atau hari',
-                            suffixIcon: _query.isNotEmpty
-                                ? IconButton(
-                                    tooltip: 'Hapus pencarian',
-                                    icon: const Icon(Icons.close_rounded),
-                                    onPressed: () =>
-                                        setState(() => _query = ''),
-                                  )
-                                : null,
-                          ),
-                          onChanged: (v) => setState(() => _query = v),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Jadwal praktik',
+                                style: SehatiTheme.pageTitle),
+                            Text(
+                              '${list.length} jadwal · sinkron langsung ke reservasi pasien',
+                              style: SehatiTheme.caption,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 10),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 50),
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                         ),
                         onPressed: () => _openForm(),
                         icon: const Icon(Icons.add_rounded, size: 18),
@@ -735,12 +1007,20 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    kata.isEmpty
-                        ? 'Geser kartu ke kiri untuk hapus/nonaktifkan · ketuk untuk ubah'
-                        : '${list.length} hasil untuk “$_query”',
-                    style: SehatiTheme.caption.copyWith(fontSize: 12),
+                  const SizedBox(height: 12),
+                  TextField(
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      hintText: 'Cari dokter, poli, atau hari',
+                      suffixIcon: _query.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Hapus pencarian',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => setState(() => _query = ''),
+                            )
+                          : null,
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
                   ),
                 ],
               ),
@@ -763,7 +1043,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                       all.isEmpty ? _openForm() : setState(() => _query = ''),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 36),
                   itemCount: list.length,
                   itemBuilder: (context, i) {
                     final j = list[i];
@@ -864,10 +1144,12 @@ class JadwalFormScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.jadwal,
+    this.initialDokterId,
   });
 
   final KlinikController controller;
   final JadwalPraktik? jadwal;
+  final String? initialDokterId;
 
   @override
   State<JadwalFormScreen> createState() => _JadwalFormScreenState();
@@ -896,7 +1178,8 @@ class _JadwalFormScreenState extends State<JadwalFormScreen> {
       _tanggal = j.tanggal;
       _aktif = j.aktif;
     } else {
-      _dokterId = widget.controller.dokterList.first.dokterId;
+      _dokterId = widget.initialDokterId ??
+          widget.controller.dokterList.first.dokterId;
       _hariCtrl.text = 'Senin–Sabtu';
       _mulaiCtrl.text = '08.00';
       _selesaiCtrl.text = '12.00';
@@ -955,13 +1238,23 @@ class _JadwalFormScreenState extends State<JadwalFormScreen> {
   Widget build(BuildContext context) {
     final isEdit = widget.jadwal != null;
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'Ubah jadwal' : 'Tambah jadwal')),
-      body: SingleChildScrollView(
-        child: ResponsiveBody(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Form(
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(onBack: () => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResponsiveBody(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(isEdit ? 'Ubah jadwal' : 'Tambah jadwal',
+                        style: SehatiTheme.pageTitle),
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1097,7 +1390,12 @@ class _JadwalFormScreenState extends State<JadwalFormScreen> {
               ),
             ),
           ),
-        ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1112,12 +1410,18 @@ class AdminPoliScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Data poli')),
-      body: SingleChildScrollView(
-        child: ResponsiveBody(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+      backgroundColor: SehatiColors.ivory,
+      body: Column(
+        children: [
+          SehatiAppHeader(onBack: () => Navigator.pop(context)),
+          Expanded(
+            child: SingleChildScrollView(
+              child: ResponsiveBody(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Data poli', style: SehatiTheme.pageTitle),
+                    const SizedBox(height: 10),
               const InfoBanner(
                 icon: Icons.info_outline_rounded,
                 text:
@@ -1176,9 +1480,12 @@ class AdminPoliScreen extends StatelessWidget {
                   ),
                 );
               }),
-            ],
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

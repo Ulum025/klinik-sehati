@@ -59,6 +59,8 @@ class KlinikController extends ChangeNotifier {
   List<PengingatLokal> _pengingat = [];
   List<RiwayatStatus> _riwayat = [];
   List<AppNotifikasi> _notifikasi = [];
+  List<ObatResep> _obatResep = [];
+  String _lastSignature = '';
 
   final StreamController<DateTime> _changesCtrl =
       StreamController<DateTime>.broadcast();
@@ -91,6 +93,7 @@ class KlinikController extends ChangeNotifier {
   List<PengingatLokal> get pengingatList => List.unmodifiable(_pengingat);
   List<RiwayatStatus> get riwayatList => List.unmodifiable(_riwayat);
   List<AppNotifikasi> get allNotifikasi => List.unmodifiable(_notifikasi);
+  List<ObatResep> get obatResepList => List.unmodifiable(_obatResep);
 
   List<AppNotifikasi> get myNotifikasi {
     final user = _currentUser;
@@ -133,7 +136,7 @@ class KlinikController extends ChangeNotifier {
       }
       if (enableAutoSync) {
         _syncTimer?.cancel();
-        _syncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        _syncTimer = Timer.periodic(const Duration(seconds: 2), (_) {
           if (!_busy && !_loading) {
             silentSyncFromDb();
           }
@@ -165,19 +168,41 @@ class KlinikController extends ChangeNotifier {
     }
   }
 
-  /// Sinkronisasi senyap agar perubahan dari tab/perangkat lain (Pasien ↔ Admin)
-  /// langsung memperbarui data & badge notifikasi tanpa mengganggu layar.
+  String _computeSignature(ClinicDatabaseState db) {
+    final buf = StringBuffer();
+    buf
+      ..write(db.users.map((u) => '${u.userId}:${u.nama}:${u.email}:${u.telepon}:${u.fotoPath?.length ?? 0}').join('|'))
+      ..write('#')
+      ..write(db.pasien.map((p) => '${p.pasienId}:${p.nama}:${p.nik}:${p.alamat}').join('|'))
+      ..write('#')
+      ..write(db.dokter.map((d) => '${d.dokterId}:${d.nama}:${d.poliId}:${d.biaya}:${d.aktif}:${d.fotoPath?.length ?? 0}').join('|'))
+      ..write('#')
+      ..write(db.jadwal.map((j) => '${j.jadwalId}:${j.dokterId}:${j.tanggal.toIso8601String()}:${j.jamMulai}:${j.jamSelesai}:${j.kuota}:${j.aktif}').join('|'))
+      ..write('#')
+      ..write(db.reservasi.map((r) => '${r.reservasiId}:${r.status.code}:${r.statusObat.code}:${r.ditutupAt?.toIso8601String()}:${r.diagnosis.hashCode}:${r.hasilPemeriksaan.hashCode}:${r.catatanDokter.hashCode}').join('|'))
+      ..write('#')
+      ..write(db.tagihan.map((t) => '${t.tagihanId}:${t.biayaObat}:${t.total}:${t.statusBayar.code}').join('|'))
+      ..write('#')
+      ..write(db.percobaan.map((p) => '${p.percobaanId}:${p.status.code}:${p.alasanPenolakan}').join('|'))
+      ..write('#')
+      ..write(db.notifikasi.map((n) => '${n.notifId}:${n.isRead}').join('|'))
+      ..write('#')
+      ..write(db.obatResep.map((o) => '${o.obatId}:${o.namaObat}:${o.jumlah}:${o.hargaSatuan}:${o.dosis}:${o.aturanPakai}').join('|'));
+    return buf.toString();
+  }
+
+  /// Sinkronisasi senyap lintas-tab/perangkat (Pasien ↔ Admin) yang mendeteksi
+  /// seluruh perubahan data (status antrean, jadwal, dokter, foto, pemeriksaan,
+  /// obat resep, transaksi, maupun notifikasi) secara real-time.
   Future<void> silentSyncFromDb() async {
     try {
       final fresh = await _repo.loadAll();
-      final changed = fresh.notifikasi.length != _notifikasi.length ||
-          fresh.notifikasi.where((n) => !n.isRead).length !=
-              _notifikasi.where((n) => !n.isRead).length ||
-          fresh.reservasi.length != _reservasi.length ||
-          fresh.tagihan.length != _tagihan.length ||
-          fresh.percobaan.length != _percobaan.length;
-      if (changed) {
+      final sig = _computeSignature(fresh);
+      if (sig != _lastSignature) {
         _applySnapshotSync(fresh);
+        if (_repo is SqliteKlinikRepository) {
+          _tableCounts = await _repo.tableRowCounts();
+        }
         notifyListeners();
         if (!_changesCtrl.isClosed) _changesCtrl.add(_lastUpdated);
       }
@@ -202,6 +227,8 @@ class KlinikController extends ChangeNotifier {
     _pengingat = [...db.pengingat];
     _riwayat = [...db.riwayat];
     _notifikasi = [...db.notifikasi];
+    _obatResep = [...db.obatResep];
+    _lastSignature = _computeSignature(db);
     _lastUpdated = DateTime.now();
     if (_currentUser != null) {
       final refreshed =
@@ -227,8 +254,10 @@ class KlinikController extends ChangeNotifier {
         pengingat: _pengingat,
         riwayat: _riwayat,
         notifikasi: _notifikasi,
+        obatResep: _obatResep,
       );
       await _repo.saveAll(snapshot);
+      _lastSignature = _computeSignature(snapshot);
       if (_repo is SqliteKlinikRepository) {
         _tableCounts = await _repo.tableRowCounts();
       }
@@ -377,6 +406,160 @@ class KlinikController extends ChangeNotifier {
       if (p.pasienId == id) return p;
     }
     return null;
+  }
+
+  AppUser? userById(String id) {
+    for (final u in _users) {
+      if (u.userId == id) return u;
+    }
+    return null;
+  }
+
+  AppUser? userForPasien(PasienProfile p) {
+    if (p.userId == null) return null;
+    return userById(p.userId!);
+  }
+
+  String? fotoPathForPasien(PasienProfile p) => userForPasien(p)?.fotoPath;
+
+  Reservasi? reservasiById(String reservasiId) {
+    for (final r in _reservasi) {
+      if (r.reservasiId == reservasiId) return r;
+    }
+    return null;
+  }
+
+  Tagihan? tagihanById(String tagihanId) {
+    for (final t in _tagihan) {
+      if (t.tagihanId == tagihanId) return t;
+    }
+    return null;
+  }
+
+  List<JadwalPraktik> jadwalForDokter(String dokterId, {bool onlyActive = false}) {
+    final list = _jadwal
+        .where((j) => j.dokterId == dokterId && (!onlyActive || j.aktif))
+        .toList();
+    list.sort((a, b) {
+      final d = a.tanggal.compareTo(b.tanggal);
+      return d != 0 ? d : a.jamMulai.compareTo(b.jamMulai);
+    });
+    return list;
+  }
+
+  /// Menghitung slot jam 30 menit riil di dalam rentang `jamMulai`–`jamSelesai`.
+  List<String> slotsForJadwal(JadwalPraktik j) {
+    int toMin(String raw) {
+      final parts = raw.trim().split(RegExp(r'[:.]'));
+      final h = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 8 : 8;
+      final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+      return h * 60 + m;
+    }
+
+    final start = toMin(j.jamMulai);
+    final end = toMin(j.jamSelesai);
+    if (end <= start) return [j.jamMulai];
+    final out = <String>[];
+    for (var cur = start; cur < end && out.length < 16; cur += 30) {
+      final h = (cur ~/ 60).toString().padLeft(2, '0');
+      final m = (cur % 60).toString().padLeft(2, '0');
+      out.add('$h.$m');
+    }
+    return out.isEmpty ? [j.jamMulai] : out;
+  }
+
+  /// Menghitung sisa kuota per slot waktu agar jam yang penuh disembunyikan.
+  List<String> availableSlotsForJadwal(JadwalPraktik j) {
+    if (!j.aktif || remainingKuotaForJadwal(j) <= 0) return const [];
+    final all = slotsForJadwal(j);
+    final bookedCounts = <String, int>{};
+    for (final r in _reservasi) {
+      if (r.jadwalId == j.jadwalId &&
+          SehatiFormat.isSameDay(r.tanggal, j.tanggal)) {
+        bookedCounts[r.jam] = (bookedCounts[r.jam] ?? 0) + 1;
+      }
+    }
+    // Kapasitas per slot = minimal 2 pasien atau pembagian merata kuota.
+    final perSlotCap = (j.kuota / (all.isEmpty ? 1 : all.length)).ceil();
+    final cap = perSlotCap < 2 ? 2 : perSlotCap;
+    return all.where((s) => (bookedCounts[s] ?? 0) < cap).toList();
+  }
+
+  List<ObatResep> obatResepForReservasi(String reservasiId) {
+    final list =
+        _obatResep.where((o) => o.reservasiId == reservasiId).toList();
+    list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return list;
+  }
+
+  int totalBiayaObatForReservasi(String reservasiId) =>
+      obatResepForReservasi(reservasiId)
+          .fold<int>(0, (sum, o) => sum + o.subtotal);
+
+  List<Reservasi> reservasiForPasien(String pasienId) {
+    final list = _reservasi.where((r) => r.pasienId == pasienId).toList();
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  List<Tagihan> tagihanForPasien(String pasienId) {
+    final resIds = reservasiForPasien(pasienId).map((r) => r.reservasiId).toSet();
+    final list = _tagihan.where((t) => resIds.contains(t.reservasiId)).toList();
+    list.sort((a, b) => b.terbitAt.compareTo(a.terbitAt));
+    return list;
+  }
+
+  List<ObatResep> obatResepForPasien(String pasienId) {
+    final resIds = reservasiForPasien(pasienId).map((r) => r.reservasiId).toSet();
+    final list = _obatResep.where((o) => resIds.contains(o.reservasiId)).toList();
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  List<Reservasi> filteredReservasiForPoli(
+    String poliId, {
+    DateTime? start,
+    DateTime? end,
+  }) {
+    return _reservasi.where((r) {
+      if (poliForReservasi(r)?.poliId != poliId) return false;
+      final d = DateTime(r.tanggal.year, r.tanggal.month, r.tanggal.day);
+      if (start != null) {
+        final s = DateTime(start.year, start.month, start.day);
+        if (d.isBefore(s)) return false;
+      }
+      if (end != null) {
+        final e = DateTime(end.year, end.month, end.day);
+        if (d.isAfter(e)) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  int distinctPasienCountForPoli(
+    String poliId, {
+    DateTime? start,
+    DateTime? end,
+  }) {
+    return filteredReservasiForPoli(poliId, start: start, end: end)
+        .map((r) => r.pasienId)
+        .toSet()
+        .length;
+  }
+
+  int revenueForPoli(
+    String poliId, {
+    DateTime? start,
+    DateTime? end,
+  }) {
+    final resIds = filteredReservasiForPoli(poliId, start: start, end: end)
+        .map((r) => r.reservasiId)
+        .toSet();
+    return _tagihan
+        .where((t) =>
+            resIds.contains(t.reservasiId) &&
+            t.statusBayar == StatusBayar.lunas)
+        .fold<int>(0, (sum, t) => sum + t.total);
   }
 
   Poli? poliForJadwal(JadwalPraktik j) {
@@ -1003,7 +1186,7 @@ class KlinikController extends ChangeNotifier {
         tagihanForReservasi(reservasiId) == null) {
       final dokter = dokterForReservasi(baru);
       final biayaPeriksa = dokter?.biaya ?? 50000;
-      const biayaObat = 35000;
+      final biayaObat = totalBiayaObatForReservasi(reservasiId);
       final now = DateTime.now();
       final seq = (_tagihan.length + 1).toString().padLeft(3, '0');
       final noTrx =
@@ -1323,6 +1506,95 @@ class KlinikController extends ChangeNotifier {
     }
     await _persist();
     return const SimpleResult.ok('Penerimaan tunai berhasil dicatat lunas.');
+  }
+
+  // ---------------------------------------------------------------------------
+  // PEMERIKSAAN MEDIS & OBAT RESEP (SQLite v4 — terhubung ke tagihan & RM!)
+  // ---------------------------------------------------------------------------
+  void _syncTagihanObatTotal(String reservasiId) {
+    final res = reservasiById(reservasiId);
+    if (res == null) return;
+    final biayaObat = totalBiayaObatForReservasi(reservasiId);
+    _tagihan = _tagihan.map((t) {
+      if (t.reservasiId != reservasiId) return t;
+      // Jangan ubah total bila sudah lunas agar audit pembayaran tetap konsisten.
+      if (t.statusBayar == StatusBayar.lunas) return t;
+      final isBpjs = res.penjamin == PenjaminType.bpjs;
+      return t.copyWith(
+        biayaObat: biayaObat,
+        total: isBpjs ? 0 : (t.biayaPeriksa + biayaObat),
+      );
+    }).toList();
+  }
+
+  Future<SimpleResult> updatePemeriksaan({
+    required String reservasiId,
+    required String diagnosis,
+    required String hasilPemeriksaan,
+    required String catatanDokter,
+  }) async {
+    if (!isAdmin) return const SimpleResult.fail('Hanya Admin yang diizinkan.');
+    final target = reservasiById(reservasiId);
+    if (target == null) return const SimpleResult.fail('Reservasi tidak ditemukan.');
+
+    _reservasi = _reservasi
+        .map((r) => r.reservasiId == reservasiId
+            ? r.copyWith(
+                diagnosis: diagnosis.trim(),
+                hasilPemeriksaan: hasilPemeriksaan.trim(),
+                catatanDokter: catatanDokter.trim(),
+              )
+            : r)
+        .toList();
+    _pushNotif(
+      targetRole: 'pasien',
+      targetUserId: _userIdForPasienId(target.pasienId),
+      judul: 'Hasil pemeriksaan tersedia',
+      pesan:
+          'Catatan medis untuk ${target.nomorAntrean} telah diperbarui oleh dokter.',
+      tipe: 'antrean',
+      refId: reservasiId,
+    );
+    await _persist();
+    return const SimpleResult.ok('Hasil pemeriksaan berhasil disimpan.');
+  }
+
+  Future<SimpleResult> saveObatResep(ObatResep obat) async {
+    if (!isAdmin) return const SimpleResult.fail('Hanya Admin yang diizinkan.');
+    final res = reservasiById(obat.reservasiId);
+    if (res == null) return const SimpleResult.fail('Reservasi tidak ditemukan.');
+    final idx = _obatResep.indexWhere((o) => o.obatId == obat.obatId);
+    if (idx == -1) {
+      _obatResep = [..._obatResep, obat];
+    } else {
+      final next = [..._obatResep];
+      next[idx] = obat;
+      _obatResep = next;
+    }
+    _syncTagihanObatTotal(obat.reservasiId);
+    _pushNotif(
+      targetRole: 'pasien',
+      targetUserId: _userIdForPasienId(res.pasienId),
+      judul: 'Resep obat diperbarui',
+      pesan: '${obat.namaObat} (${obat.jumlah}x) ditambahkan untuk ${res.nomorAntrean}.',
+      tipe: 'obat',
+      refId: obat.reservasiId,
+    );
+    await _persist();
+    return SimpleResult.ok(
+      idx == -1 ? 'Obat berhasil ditambahkan ke resep.' : 'Data obat diperbarui.',
+    );
+  }
+
+  Future<SimpleResult> deleteObatResep(String obatId) async {
+    if (!isAdmin) return const SimpleResult.fail('Hanya Admin yang diizinkan.');
+    final found = _obatResep.where((o) => o.obatId == obatId).toList();
+    if (found.isEmpty) return const SimpleResult.fail('Data obat tidak ditemukan.');
+    final resId = found.first.reservasiId;
+    _obatResep = _obatResep.where((o) => o.obatId != obatId).toList();
+    _syncTagihanObatTotal(resId);
+    await _persist();
+    return const SimpleResult.ok('Obat dihapus dari resep dan tagihan disesuaikan.');
   }
 
   // ---------------------------------------------------------------------------

@@ -97,13 +97,10 @@ class PasienHomeScreen extends StatelessWidget {
               SehatiFadeSlide(
                 delayMs: 40,
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: sehatiCardDecoration(
                     color: SehatiColors.softMint,
-                    borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
-                    border: Border.all(
-                      color: SehatiColors.sageBorder,
-                      width: 1,
-                    ),
+                    borderColor:
+                        SehatiColors.leafGreen.withValues(alpha: 0.2),
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
@@ -191,14 +188,7 @@ class PasienHomeScreen extends StatelessWidget {
                               height: 98,
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 4, vertical: 12),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                    SehatiTheme.radiusCard),
-                                border: Border.all(
-                                  color: SehatiColors.sageBorder,
-                                  width: 1,
-                                ),
-                              ),
+                              decoration: sehatiCardDecoration(),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.start,
                                 children: [

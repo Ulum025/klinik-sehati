@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
+import '../../models/klinik_models.dart';
 import '../../state/klinik_controller.dart';
 import '../../widgets/sehati_widgets.dart';
 import 'admin_home_screen.dart';
@@ -8,8 +9,8 @@ import 'admin_master_screens.dart';
 import 'admin_profil_screen.dart';
 import 'admin_reservasi_antrean.dart';
 
-/// Navigasi utama Admin persis Figma (`Navigasi admin`, 5 tab floating):
-/// Beranda · Dokter · Jadwal · Reservasi · Lainnya
+/// Navigasi utama Admin (5 tab floating) dengan dukungan perpindahan
+/// lintas-tab berfilter langsung dari Dasbor, Diagram, maupun Menu.
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key, required this.controller});
 
@@ -21,6 +22,8 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int _index = 0;
+  AntreanStatus? _reservasiStatusFilter;
+  int _reservasiFilterVersion = 0;
 
   static const _navItems = [
     SehatiNavItem(label: 'Beranda', svgAsset: 'assets/images/nav_home.svg'),
@@ -30,7 +33,15 @@ class _AdminShellState extends State<AdminShell> {
     SehatiNavItem(label: 'Lainnya', svgAsset: 'assets/images/nav_history.svg'),
   ];
 
-  void _goToTab(int idx) => setState(() => _index = idx);
+  void _goToTab(int idx, {AntreanStatus? statusFilter, bool resetFilter = false}) {
+    setState(() {
+      _index = idx;
+      if (idx == 3 && (statusFilter != null || resetFilter)) {
+        _reservasiStatusFilter = resetFilter ? null : statusFilter;
+        _reservasiFilterVersion++;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,10 +49,19 @@ class _AdminShellState extends State<AdminShell> {
     final unread = c.unreadNotifikasiCount;
 
     final pages = [
-      AdminHomeScreen(controller: c, onSwitchTab: _goToTab),
+      AdminHomeScreen(
+        controller: c,
+        onSwitchTab: _goToTab,
+        onOpenReservasiStatus: (status) =>
+            _goToTab(3, statusFilter: status, resetFilter: status == null),
+      ),
       AdminDokterScreen(controller: c),
       AdminJadwalScreen(controller: c),
-      AdminReservasiScreen(controller: c),
+      AdminReservasiScreen(
+        key: ValueKey('adm-res-$_reservasiFilterVersion'),
+        controller: c,
+        initialStatusFilter: _reservasiStatusFilter,
+      ),
       AdminMenuScreen(controller: c, onSwitchTab: _goToTab),
     ];
 
@@ -97,7 +117,7 @@ class _AdminShellState extends State<AdminShell> {
       bottomNavigationBar: SehatiFloatingNavBar(
         items: _navItems,
         selectedIndex: _index,
-        onSelected: _goToTab,
+        onSelected: (i) => _goToTab(i, resetFilter: i == 3),
       ),
     );
   }

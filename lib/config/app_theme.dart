@@ -13,8 +13,10 @@ class SehatiColors {
   static const Color sage = Color(0xFFA8D8CC); // Aksen logo & ilustrasi
   static const Color forestInk = Color(0xFF18332F); // Judul & isi utama
   static const Color slateGreen = Color(0xFF48665E); // Teks pendukung
-  static const Color sageBorder = Color(0xFF768E84); // Garis kartu & kontrol
-  static const Color softDivider = Color(0xFFE6E1D3); // Garis pemisah halus
+  static const Color sageBorder = Color(0xFFB5C7BF); // Garis kontrol lembut
+  static const Color cardBorder = Color(0xFFDCE7E2); // Garis kartu halus modern
+  static const Color cardShadow = Color(0x1417645B); // Bayangan lembut hijau teal
+  static const Color softDivider = Color(0xFFE7E2D6); // Garis pemisah halus
 
   // Status semantik (selalu dipasangkan dengan ikon + teks)
   static const Color infoFg = Color(0xFF245C85);
@@ -145,15 +147,20 @@ class SehatiTheme {
         centerTitle: false,
         titleTextStyle: sectionTitle,
       ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_rounded),
+        closeButtonIconBuilder: (_) => const Icon(Icons.close_rounded),
+      ),
       cardTheme: CardThemeData(
         color: SehatiColors.warmWhite,
-        elevation: 0,
+        elevation: 1.5,
+        shadowColor: SehatiColors.cardShadow,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusCard),
           side: const BorderSide(
-            color: SehatiColors.sageBorder,
+            color: SehatiColors.cardBorder,
             width: 1,
           ),
         ),
@@ -227,9 +234,11 @@ class SehatiTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: SehatiColors.warmWhite,
+        elevation: 6,
+        shadowColor: SehatiColors.cardShadow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusCard),
-          side: const BorderSide(color: SehatiColors.sageBorder),
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: SehatiColors.cardBorder),
         ),
         titleTextStyle: sectionTitle,
         contentTextStyle: body,

@@ -56,6 +56,7 @@ class DetailTagihanScreen extends StatelessWidget {
         final poli = controller.poliForReservasi(res);
         final dokter = controller.dokterForReservasi(res);
         final attempts = controller.percobaanForTagihan(tagihan.tagihanId);
+        final obatList = controller.obatResepForReservasi(res.reservasiId);
         final latest = attempts.isEmpty ? null : attempts.first;
 
         return Scaffold(
@@ -86,7 +87,11 @@ class DetailTagihanScreen extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.all(18),
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                Text('Rincian pemeriksaan',
+                                    style: SehatiTheme.sectionTitle),
+                                const SizedBox(height: 6),
                                 KeyValueRow(
                                     label: 'Tagihan',
                                     value: tagihan.nomorTagihan),
@@ -94,29 +99,41 @@ class DetailTagihanScreen extends StatelessWidget {
                                     label: 'Pasien',
                                     value: pasien?.nama ?? '-'),
                                 KeyValueRow(
+                                    label: 'No. RM',
+                                    value: pasien?.nomorRm ?? '-'),
+                                KeyValueRow(
                                     label: 'Poli', value: poli?.nama ?? '-'),
                                 KeyValueRow(
                                     label: 'Dokter',
                                     value: dokter?.nama ?? '-'),
                                 const Divider(height: 20),
                                 KeyValueRow(
-                                  label: 'Pemeriksaan',
+                                  label: 'Biaya pemeriksaan',
                                   value:
                                       SehatiFormat.rupiah(tagihan.biayaPeriksa),
                                 ),
                                 KeyValueRow(
-                                  label: 'Obat',
+                                  label: 'Subtotal obat (${obatList.length})',
                                   value: SehatiFormat.rupiah(tagihan.biayaObat),
                                 ),
                                 const Divider(height: 20),
                                 KeyValueRow(
                                   label: 'Total tagihan',
                                   value: SehatiFormat.rupiah(tagihan.total),
+                                  valueColor: SehatiColors.leafGreen,
                                   strong: true,
                                 ),
                               ],
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        SehatiObatListSection(
+                          items: obatList,
+                          title: 'Rincian obat',
+                          initiallyExpanded: false,
+                          emptyText:
+                              'Tidak ada obat resep yang ditagihkan pada kunjungan ini.',
                         ),
                         const SizedBox(height: 14),
                         if (tagihan.statusBayar == StatusBayar.lunas) ...[
@@ -330,8 +347,16 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('QRIS Klinik Sehati', style: SehatiTheme.sectionTitle),
-              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('QRIS Klinik Sehati',
+                        style: SehatiTheme.sectionTitle),
+                  ),
+                  SehatiCloseButton(onPressed: () => Navigator.pop(ctx)),
+                ],
+              ),
+              const SizedBox(height: 6),
               Text(
                 SehatiFormat.rupiah(widget.tagihan.total),
                 style: SehatiTheme.pageTitle

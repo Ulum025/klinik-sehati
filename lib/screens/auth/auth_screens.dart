@@ -649,7 +649,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       const SizedBox(height: 8),
                       TextButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('Kembali ke masuk'),
+                        child: const Text('Masuk ke akun'),
                       ),
                     ],
                   ),

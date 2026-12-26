@@ -1,6 +1,6 @@
-// Model data immutable Klinik Sehati sesuai ERD Figma (10 entitas):
+// Model data immutable Klinik Sehati (12 entitas SQLite):
 // users, pasien, poli, dokter, jadwal_praktik, reservasi, tagihan,
-// percobaan_pembayaran, pengingat_lokal, riwayat_status.
+// percobaan_pembayaran, pengingat_lokal, riwayat_status, notifikasi, obat_resep.
 
 enum UserRole { admin, pasien }
 
@@ -454,6 +454,9 @@ class Reservasi {
     required this.jam,
     required this.nomorAntrean,
     this.keluhan = '',
+    this.diagnosis = '',
+    this.hasilPemeriksaan = '',
+    this.catatanDokter = '',
     required this.penjamin,
     required this.status,
     this.statusObat = StatusObat.belumDisiapkan,
@@ -468,6 +471,9 @@ class Reservasi {
   final String jam;
   final String nomorAntrean;
   final String keluhan;
+  final String diagnosis;
+  final String hasilPemeriksaan;
+  final String catatanDokter;
   final PenjaminType penjamin;
   final AntreanStatus status;
   final StatusObat statusObat;
@@ -475,8 +481,16 @@ class Reservasi {
   final DateTime createdAt;
 
   bool get sudahDitutup => ditutupAt != null;
+  bool get adaHasilPemeriksaan =>
+      diagnosis.trim().isNotEmpty ||
+      hasilPemeriksaan.trim().isNotEmpty ||
+      catatanDokter.trim().isNotEmpty;
 
   Reservasi copyWith({
+    String? keluhan,
+    String? diagnosis,
+    String? hasilPemeriksaan,
+    String? catatanDokter,
     AntreanStatus? status,
     StatusObat? statusObat,
     DateTime? ditutupAt,
@@ -488,7 +502,10 @@ class Reservasi {
         tanggal: tanggal,
         jam: jam,
         nomorAntrean: nomorAntrean,
-        keluhan: keluhan,
+        keluhan: keluhan ?? this.keluhan,
+        diagnosis: diagnosis ?? this.diagnosis,
+        hasilPemeriksaan: hasilPemeriksaan ?? this.hasilPemeriksaan,
+        catatanDokter: catatanDokter ?? this.catatanDokter,
         penjamin: penjamin,
         status: status ?? this.status,
         statusObat: statusObat ?? this.statusObat,
@@ -504,6 +521,9 @@ class Reservasi {
         'jam': jam,
         'nomor_antrean': nomorAntrean,
         'keluhan': keluhan,
+        'diagnosis': diagnosis,
+        'hasil_pemeriksaan': hasilPemeriksaan,
+        'catatan_dokter': catatanDokter,
         'penjamin': penjamin.code,
         'status': status.code,
         'status_obat': statusObat.code,
@@ -520,6 +540,9 @@ class Reservasi {
         jam: (j['jam'] as String?) ?? '08.00',
         nomorAntrean: j['nomor_antrean'] as String,
         keluhan: (j['keluhan'] as String?) ?? '',
+        diagnosis: (j['diagnosis'] as String?) ?? '',
+        hasilPemeriksaan: (j['hasil_pemeriksaan'] as String?) ?? '',
+        catatanDokter: (j['catatan_dokter'] as String?) ?? '',
         penjamin: PenjaminTypeExt.fromCode(j['penjamin'] as String?),
         status: AntreanStatusExt.fromCode(j['status'] as String?),
         statusObat: StatusObatExt.fromCode(j['status_obat'] as String?),
@@ -552,13 +575,19 @@ class Tagihan {
   final StatusBayar statusBayar;
   final DateTime terbitAt;
 
-  Tagihan copyWith({StatusBayar? statusBayar}) => Tagihan(
+  Tagihan copyWith({
+    int? biayaPeriksa,
+    int? biayaObat,
+    int? total,
+    StatusBayar? statusBayar,
+  }) =>
+      Tagihan(
         tagihanId: tagihanId,
         nomorTagihan: nomorTagihan,
         reservasiId: reservasiId,
-        biayaPeriksa: biayaPeriksa,
-        biayaObat: biayaObat,
-        total: total,
+        biayaPeriksa: biayaPeriksa ?? this.biayaPeriksa,
+        biayaObat: biayaObat ?? this.biayaObat,
+        total: total ?? this.total,
         statusBayar: statusBayar ?? this.statusBayar,
         terbitAt: terbitAt,
       );
@@ -579,8 +608,8 @@ class Tagihan {
         nomorTagihan: j['nomor_tagihan'] as String,
         reservasiId: j['reservasi_id'] as String,
         biayaPeriksa: (j['biaya_periksa'] as num?)?.toInt() ?? 50000,
-        biayaObat: (j['biaya_obat'] as num?)?.toInt() ?? 35000,
-        total: (j['total'] as num?)?.toInt() ?? 85000,
+        biayaObat: (j['biaya_obat'] as num?)?.toInt() ?? 0,
+        total: (j['total'] as num?)?.toInt() ?? 50000,
         statusBayar: StatusBayarExt.fromCode(j['status_bayar'] as String?),
         terbitAt: DateTime.tryParse((j['terbit_at'] as String?) ?? '') ??
             DateTime.now(),
@@ -821,6 +850,72 @@ class AppNotifikasi {
       );
 }
 
+class ObatResep {
+  const ObatResep({
+    required this.obatId,
+    required this.reservasiId,
+    required this.namaObat,
+    required this.jumlah,
+    this.dosis = '',
+    this.aturanPakai = '',
+    required this.hargaSatuan,
+    required this.createdAt,
+  });
+
+  final String obatId;
+  final String reservasiId;
+  final String namaObat;
+  final int jumlah;
+  final String dosis;
+  final String aturanPakai;
+  final int hargaSatuan;
+  final DateTime createdAt;
+
+  int get subtotal => jumlah * hargaSatuan;
+
+  ObatResep copyWith({
+    String? namaObat,
+    int? jumlah,
+    String? dosis,
+    String? aturanPakai,
+    int? hargaSatuan,
+  }) =>
+      ObatResep(
+        obatId: obatId,
+        reservasiId: reservasiId,
+        namaObat: namaObat ?? this.namaObat,
+        jumlah: jumlah ?? this.jumlah,
+        dosis: dosis ?? this.dosis,
+        aturanPakai: aturanPakai ?? this.aturanPakai,
+        hargaSatuan: hargaSatuan ?? this.hargaSatuan,
+        createdAt: createdAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'obat_id': obatId,
+        'reservasi_id': reservasiId,
+        'nama_obat': namaObat,
+        'jumlah': jumlah,
+        'dosis': dosis,
+        'aturan_pakai': aturanPakai,
+        'harga_satuan': hargaSatuan,
+        'subtotal': subtotal,
+        'created_at': createdAt.toIso8601String(),
+      };
+
+  factory ObatResep.fromJson(Map<String, dynamic> j) => ObatResep(
+        obatId: j['obat_id'] as String,
+        reservasiId: j['reservasi_id'] as String,
+        namaObat: (j['nama_obat'] as String?) ?? '',
+        jumlah: (j['jumlah'] as num?)?.toInt() ?? 1,
+        dosis: (j['dosis'] as String?) ?? '',
+        aturanPakai: (j['aturan_pakai'] as String?) ?? '',
+        hargaSatuan: (j['harga_satuan'] as num?)?.toInt() ?? 0,
+        createdAt: DateTime.tryParse((j['created_at'] as String?) ?? '') ??
+            DateTime.now(),
+      );
+}
+
 class ClinicDatabaseState {
   const ClinicDatabaseState({
     required this.users,
@@ -834,6 +929,7 @@ class ClinicDatabaseState {
     required this.pengingat,
     required this.riwayat,
     this.notifikasi = const [],
+    this.obatResep = const [],
   });
 
   final List<AppUser> users;
@@ -847,6 +943,7 @@ class ClinicDatabaseState {
   final List<PengingatLokal> pengingat;
   final List<RiwayatStatus> riwayat;
   final List<AppNotifikasi> notifikasi;
+  final List<ObatResep> obatResep;
 
   Map<String, dynamic> toJson() => {
         'users': users.map((e) => e.toJson()).toList(),
@@ -860,6 +957,7 @@ class ClinicDatabaseState {
         'pengingat': pengingat.map((e) => e.toJson()).toList(),
         'riwayat': riwayat.map((e) => e.toJson()).toList(),
         'notifikasi': notifikasi.map((e) => e.toJson()).toList(),
+        'obat_resep': obatResep.map((e) => e.toJson()).toList(),
       };
 
   factory ClinicDatabaseState.fromJson(Map<String, dynamic> j) =>
@@ -896,6 +994,9 @@ class ClinicDatabaseState {
             .toList(),
         notifikasi: ((j['notifikasi'] as List?) ?? const [])
             .map((e) => AppNotifikasi.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        obatResep: ((j['obat_resep'] as List?) ?? const [])
+            .map((e) => ObatResep.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
 }

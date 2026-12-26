@@ -7,9 +7,10 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/klinik_models.dart';
 import 'klinik_repository.dart';
+import 'session_storage.dart';
 import 'sqlite_factory.dart';
 
-/// Repository SQLite asli (10 tabel relasional sesuai ERD Figma Klinik Sehati).
+/// Repository SQLite asli (12 tabel relasional Klinik Sehati).
 /// Bekerja di Android/iOS (sqflite), Web (sqflite_common_ffi_web),
 /// dan Windows/Linux/macOS/unit test (sqflite_common_ffi).
 class SqliteKlinikRepository implements KlinikRepository {
@@ -19,7 +20,7 @@ class SqliteKlinikRepository implements KlinikRepository {
   });
 
   static const String _dbName = 'klinik_sehati.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
   static const String _sessionKey = 'klinik_sehati_session_user_id_v1';
   static const String _onboardingKey = 'klinik_sehati_onboarding_done_v1';
 
@@ -75,6 +76,37 @@ class SqliteKlinikRepository implements KlinikRepository {
                 ref_id TEXT,
                 is_read INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL
+              )
+            ''');
+          }
+          if (oldVersion < 4) {
+            try {
+              await db.execute(
+                "ALTER TABLE reservasi ADD COLUMN diagnosis TEXT NOT NULL DEFAULT ''",
+              );
+            } catch (_) {}
+            try {
+              await db.execute(
+                "ALTER TABLE reservasi ADD COLUMN hasil_pemeriksaan TEXT NOT NULL DEFAULT ''",
+              );
+            } catch (_) {}
+            try {
+              await db.execute(
+                "ALTER TABLE reservasi ADD COLUMN catatan_dokter TEXT NOT NULL DEFAULT ''",
+              );
+            } catch (_) {}
+            await db.execute('''
+              CREATE TABLE IF NOT EXISTS obat_resep (
+                obat_id TEXT PRIMARY KEY,
+                reservasi_id TEXT NOT NULL,
+                nama_obat TEXT NOT NULL,
+                jumlah INTEGER NOT NULL DEFAULT 1,
+                dosis TEXT NOT NULL DEFAULT '',
+                aturan_pakai TEXT NOT NULL DEFAULT '',
+                harga_satuan INTEGER NOT NULL DEFAULT 0,
+                subtotal INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE
               )
             ''');
           }
@@ -164,6 +196,9 @@ class SqliteKlinikRepository implements KlinikRepository {
         jam TEXT NOT NULL,
         nomor_antrean TEXT NOT NULL,
         keluhan TEXT NOT NULL DEFAULT '',
+        diagnosis TEXT NOT NULL DEFAULT '',
+        hasil_pemeriksaan TEXT NOT NULL DEFAULT '',
+        catatan_dokter TEXT NOT NULL DEFAULT '',
         penjamin TEXT NOT NULL CHECK (penjamin IN ('umum', 'bpjs')),
         status TEXT NOT NULL CHECK (status IN ('terdaftar', 'dipanggil', 'selesai')),
         status_obat TEXT NOT NULL DEFAULT 'belum_disiapkan',
@@ -180,8 +215,8 @@ class SqliteKlinikRepository implements KlinikRepository {
         nomor_tagihan TEXT NOT NULL UNIQUE,
         reservasi_id TEXT NOT NULL UNIQUE,
         biaya_periksa INTEGER NOT NULL DEFAULT 50000,
-        biaya_obat INTEGER NOT NULL DEFAULT 35000,
-        total INTEGER NOT NULL DEFAULT 85000,
+        biaya_obat INTEGER NOT NULL DEFAULT 0,
+        total INTEGER NOT NULL DEFAULT 50000,
         status_bayar TEXT NOT NULL,
         terbit_at TEXT NOT NULL,
         FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE
@@ -240,6 +275,21 @@ class SqliteKlinikRepository implements KlinikRepository {
         ref_id TEXT,
         is_read INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS obat_resep (
+        obat_id TEXT PRIMARY KEY,
+        reservasi_id TEXT NOT NULL,
+        nama_obat TEXT NOT NULL,
+        jumlah INTEGER NOT NULL DEFAULT 1,
+        dosis TEXT NOT NULL DEFAULT '',
+        aturan_pakai TEXT NOT NULL DEFAULT '',
+        harga_satuan INTEGER NOT NULL DEFAULT 0,
+        subtotal INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE
       )
     ''');
   }
@@ -309,6 +359,10 @@ class SqliteKlinikRepository implements KlinikRepository {
       await db.insert('notifikasi', _boolToInt(n.toJson(), ['is_read']),
           conflictAlgorithm: ConflictAlgorithm.replace);
     }
+    for (final o in s.obatResep) {
+      await db.insert('obat_resep', o.toJson(),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
   }
 
   @override
@@ -330,6 +384,8 @@ class SqliteKlinikRepository implements KlinikRepository {
         await db.query('riwayat_status', orderBy: 'diubah_at DESC');
     final notifRows =
         await db.query('notifikasi', orderBy: 'created_at DESC');
+    final obatRows =
+        await db.query('obat_resep', orderBy: 'created_at ASC');
 
     final state = ClinicDatabaseState(
       users: usersRows
@@ -365,17 +421,21 @@ class SqliteKlinikRepository implements KlinikRepository {
       notifikasi: notifRows
           .map((e) => AppNotifikasi.fromJson(_intToBool(e, ['is_read'])))
           .toList(),
+      obatResep: obatRows
+          .map((e) => ObatResep.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
     );
     return state;
   }
 
-  /// Sinkronisasi penuh seluruh 10 tabel di dalam satu transaksi SQLite atomik,
+  /// Sinkronisasi penuh seluruh 12 tabel di dalam satu transaksi SQLite atomik,
   /// lalu memancarkan update realtime ke stream.
   @override
   Future<void> saveAll(ClinicDatabaseState state) async {
     final db = await _openDb();
     await db.transaction((txn) async {
       // Hapus anak -> induk sementara foreign_keys tetap terjaga.
+      await txn.delete('obat_resep');
       await txn.delete('notifikasi');
       await txn.delete('riwayat_status');
       await txn.delete('pengingat_lokal');
@@ -408,6 +468,8 @@ class SqliteKlinikRepository implements KlinikRepository {
       'percobaan_pembayaran',
       'pengingat_lokal',
       'riwayat_status',
+      'notifikasi',
+      'obat_resep',
     ];
     final result = <String, int>{};
     for (final t in tables) {
@@ -424,22 +486,11 @@ class SqliteKlinikRepository implements KlinikRepository {
   }
 
   @override
-  Future<String?> loadSessionUserId() async {
-    final prefs = await SharedPreferences.getInstance();
-    final id = prefs.getString(_sessionKey);
-    if (id == null || id.isEmpty) return null;
-    return id;
-  }
+  Future<String?> loadSessionUserId() => readTabSession(_sessionKey);
 
   @override
-  Future<void> saveSessionUserId(String? userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (userId == null || userId.isEmpty) {
-      await prefs.remove(_sessionKey);
-    } else {
-      await prefs.setString(_sessionKey, userId);
-    }
-  }
+  Future<void> saveSessionUserId(String? userId) =>
+      writeTabSession(_sessionKey, userId);
 
   @override
   Future<bool> loadHasSeenOnboarding() async {

@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:klinik_sehati/config/app_theme.dart';
 import 'package:klinik_sehati/models/klinik_models.dart';
+import 'package:klinik_sehati/screens/admin/admin_home_screen.dart';
+import 'package:klinik_sehati/screens/admin/admin_master_screens.dart';
+import 'package:klinik_sehati/screens/admin/admin_pasien_screens.dart';
+import 'package:klinik_sehati/screens/admin/admin_pembayaran_obat.dart';
+import 'package:klinik_sehati/screens/admin/admin_reservasi_antrean.dart';
 import 'package:klinik_sehati/screens/admin/admin_shell.dart';
 import 'package:klinik_sehati/screens/auth/auth_screens.dart';
 import 'package:klinik_sehati/screens/pasien/pasien_shell.dart';
@@ -23,17 +28,25 @@ void main() {
         customDbPath: inMemoryDatabasePath,
       );
 
-  test('SQLite asli: 10 tabel terbentuk, seed lengkap, stream realtime aktif',
+  test(
+      'SQLite v4: 12 tabel terbentuk, seed obat/pemeriksaan lengkap, stream & notif aktif',
       () async {
     final repo = makeMemRepo();
     final ctrl = KlinikController(repo);
     await ctrl.init();
 
     expect(ctrl.isSqlite, isTrue);
-    expect(ctrl.tableCounts.length, 10);
+    expect(ctrl.tableCounts.length, 12);
     expect(ctrl.poliList.length, 4);
     expect(ctrl.dokterList.length, 5);
     expect(ctrl.pasienList.length, 4);
+    expect(ctrl.obatResepList.length, 4);
+
+    // Pastikan total obat seed sama dengan tagihan t-3 & t-5
+    expect(ctrl.totalBiayaObatForReservasi('r-3'), 35000);
+    expect(ctrl.tagihanForReservasi('r-3')?.biayaObat, 35000);
+    expect(ctrl.totalBiayaObatForReservasi('r-5'), 35000);
+    expect(ctrl.reservasiById('r-3')?.adaHasilPemeriksaan, isTrue);
 
     // Pastikan stream realtime terpancar saat data berubah
     final events = <DateTime>[];
@@ -48,7 +61,7 @@ void main() {
     expect(reg.isOk, isTrue);
     expect(events, isNotEmpty);
 
-    // Pastikan foto profil kustom tersimpan & terbaca kembali dari SQLite v2
+    // Foto profil kustom tersimpan & terbaca kembali dari SQLite
     const samplePhoto = 'data:image/png;base64,iVBORw0KGgo=';
     final photoRes = await ctrl.updateCurrentPhoto(samplePhoto);
     expect(photoRes.isOk, isTrue);
@@ -59,7 +72,7 @@ void main() {
       samplePhoto,
     );
 
-    // Pastikan notifikasi realtime & mark-read tersimpan permanen di SQLite v3
+    // Notifikasi realtime & mark-read tersimpan permanen
     final beforeUnread = ctrl.allNotifikasi
         .where((n) => n.targetRole == 'admin' && !n.isRead)
         .length;
@@ -84,7 +97,8 @@ void main() {
     await repo.close();
   });
 
-  test('F1, F2 & FK SQLite: role guard, CRUD dokter & soft-deactivate aman',
+  test(
+      'F1, F2 & FK SQLite: role guard, CRUD dokter & soft-deactivate aman',
       () async {
     final repo = makeMemRepo();
     final ctrl = KlinikController(repo);
@@ -133,7 +147,8 @@ void main() {
     await repo.close();
   });
 
-  test('F3 & Pembayaran: status ketat, QRIS ditolak lalu unggah ulang buat baris baru',
+  test(
+      'F3, Pemeriksaan, Obat dinamis & QRIS: tidak ada biaya obat fiktif',
       () async {
     final repo = makeMemRepo();
     final ctrl = KlinikController(repo);
@@ -144,7 +159,8 @@ void main() {
       password: 'pasien1234',
       expectedRole: UserRole.pasien,
     );
-    final jadwal = ctrl.activeJadwalList.firstWhere((j) => j.dokterId == 'dr-andi');
+    final jadwal =
+        ctrl.activeJadwalList.firstWhere((j) => j.dokterId == 'dr-andi');
     final created = await ctrl.createReservasi(
       jadwal: jadwal,
       tanggal: jadwal.tanggal,
@@ -168,11 +184,48 @@ void main() {
     expect((await ctrl.advanceAntreanStatus(resId)).isOk, isTrue);
     expect((await ctrl.advanceAntreanStatus(resId)).isOk, isTrue);
 
-    final tagihan = ctrl.tagihanForReservasi(resId);
-    expect(tagihan, isNotNull);
+    // Tanpa obat resep, biaya obat harus 0 (tidak ada nominal fiktif 35000!)
+    var tagihan = ctrl.tagihanForReservasi(resId)!;
+    expect(tagihan.biayaObat, 0);
+    expect(tagihan.total, tagihan.biayaPeriksa);
 
+    // Admin mengisi hasil pemeriksaan & menambah obat resep -> tagihan naik otomatis
+    expect(
+      (await ctrl.updatePemeriksaan(
+        reservasiId: resId,
+        diagnosis: 'Demam ringan',
+        hasilPemeriksaan: 'Suhu 37.8C, kondisi stabil.',
+        catatanDokter: 'Istirahat cukup & minum air putih.',
+      ))
+          .isOk,
+      isTrue,
+    );
+    expect(ctrl.reservasiById(resId)?.diagnosis, 'Demam ringan');
+
+    final ob = ObatResep(
+      obatId: 'ob-test-1',
+      reservasiId: resId,
+      namaObat: 'Paracetamol 500 mg',
+      jumlah: 2,
+      dosis: '1 strip',
+      aturanPakai: '3x1 bila demam',
+      hargaSatuan: 12000,
+      createdAt: DateTime.now(),
+    );
+    expect((await ctrl.saveObatResep(ob)).isOk, isTrue);
+    tagihan = ctrl.tagihanForReservasi(resId)!;
+    expect(tagihan.biayaObat, 24000);
+    expect(tagihan.total, tagihan.biayaPeriksa + 24000);
+
+    // Hapus obat -> tagihan kembali ke biaya periksa saja
+    expect((await ctrl.deleteObatResep('ob-test-1')).isOk, isTrue);
+    tagihan = ctrl.tagihanForReservasi(resId)!;
+    expect(tagihan.biayaObat, 0);
+    expect(tagihan.total, tagihan.biayaPeriksa);
+
+    // Audit trail QRIS ditolak lalu unggah ulang
     await ctrl.submitQrisProof(
-      tagihan: tagihan!,
+      tagihan: tagihan,
       buktiPath: 'simulasi://1.jpg',
       buktiLabel: 'bukti-1.jpg',
     );
@@ -197,7 +250,8 @@ void main() {
     await repo.close();
   });
 
-  testWidgets('UI smoke test 360x800: semua tab Login, Pasien & Admin bebas overflow',
+  testWidgets(
+      'UI smoke test 360x800: Login, Pasien, Admin & layar detail bebas overflow',
       (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -254,9 +308,26 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Status reservasi'), findsOneWidget);
-    expect(find.text('Kelola klinik'), findsOneWidget);
+    expect(find.text('Ringkasan klinik & transaksi'), findsOneWidget);
     for (final tab in ['Dokter', 'Jadwal', 'Reservasi', 'Lainnya', 'Beranda']) {
       await tester.tap(find.text(tab).last);
+      await tester.pump();
+    }
+
+    // Uji layar detail terhubung bebas overflow
+    for (final screen in [
+      AdminLaporanScreen(controller: ctrl),
+      AdminDetailPasienScreen(controller: ctrl, pasienId: 'p-1'),
+      AdminDetailDokterScreen(controller: ctrl, dokterId: 'dr-maya'),
+      AdminDetailReservasiScreen(controller: ctrl, reservasiId: 'r-3'),
+      AdminDetailTransaksiScreen(controller: ctrl, tagihanId: 't-3'),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SehatiTheme.build(),
+          home: screen,
+        ),
+      );
       await tester.pump();
     }
 

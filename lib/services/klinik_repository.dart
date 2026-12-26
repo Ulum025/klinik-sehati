@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/klinik_models.dart';
 import 'formatters.dart';
+import 'session_storage.dart';
 
 String hashPassword(String raw) {
   final bytes = utf8.encode('klinik_sehati::$raw');
@@ -55,22 +56,11 @@ class LocalKlinikRepository implements KlinikRepository {
   }
 
   @override
-  Future<String?> loadSessionUserId() async {
-    final prefs = await SharedPreferences.getInstance();
-    final id = prefs.getString(_sessionKey);
-    if (id == null || id.isEmpty) return null;
-    return id;
-  }
+  Future<String?> loadSessionUserId() => readTabSession(_sessionKey);
 
   @override
-  Future<void> saveSessionUserId(String? userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (userId == null || userId.isEmpty) {
-      await prefs.remove(_sessionKey);
-    } else {
-      await prefs.setString(_sessionKey, userId);
-    }
-  }
+  Future<void> saveSessionUserId(String? userId) =>
+      writeTabSession(_sessionKey, userId);
 
   @override
   Future<bool> loadHasSeenOnboarding() async {
@@ -388,6 +378,11 @@ class LocalKlinikRepository implements KlinikRepository {
         jam: '09.00',
         nomorAntrean: 'G-001',
         keluhan: 'Pembersihan karang gigi',
+        diagnosis: 'Kalkulus supragingiva ringan',
+        hasilPemeriksaan:
+            'Pembersihan karang gigi rahang atas & bawah selesai, gusi sedikit sensitif tanpa perdarahan aktif.',
+        catatanDokter:
+            'Hindari makanan/minuman terlalu panas atau dingin selama 24 jam. Kontrol rutin 6 bulan lagi.',
         penjamin: PenjaminType.umum,
         status: AntreanStatus.selesai,
         statusObat: StatusObat.diserahkan,
@@ -416,6 +411,11 @@ class LocalKlinikRepository implements KlinikRepository {
         jam: '09.30',
         nomorAntrean: 'G-012',
         keluhan: 'Pemeriksaan gigi berkala',
+        diagnosis: 'Gingivitis ringan',
+        hasilPemeriksaan:
+            'Pemeriksaan plak & karies berkala selesai. Tidak ditemukan lubang gigi baru.',
+        catatanDokter:
+            'Sikat gigi dua kali sehari dengan bulu lembut dan gunakan obat kumur sesuai aturan.',
         penjamin: PenjaminType.umum,
         status: AntreanStatus.selesai,
         statusObat: StatusObat.diserahkan,
@@ -534,6 +534,49 @@ class LocalKlinikRepository implements KlinikRepository {
       ),
     ];
 
+    final obatResep = [
+      ObatResep(
+        obatId: 'ob-1',
+        reservasiId: 'r-3',
+        namaObat: 'Obat Kumur Chlorhexidine 0.12%',
+        jumlah: 1,
+        dosis: '100 ml',
+        aturanPakai: '2x sehari berkumur 30 detik setelah sikat gigi',
+        hargaSatuan: 20000,
+        createdAt: today.add(const Duration(hours: 9, minutes: 38)),
+      ),
+      ObatResep(
+        obatId: 'ob-2',
+        reservasiId: 'r-3',
+        namaObat: 'Ibuprofen 400 mg',
+        jumlah: 1,
+        dosis: '1 strip (10 tablet)',
+        aturanPakai: '3x1 tablet bila gusi nyeri sesudah makan',
+        hargaSatuan: 15000,
+        createdAt: today.add(const Duration(hours: 9, minutes: 39)),
+      ),
+      ObatResep(
+        obatId: 'ob-3',
+        reservasiId: 'r-5',
+        namaObat: 'Asam Mefenamat 500 mg',
+        jumlah: 1,
+        dosis: '1 strip (10 tablet)',
+        aturanPakai: '3x1 tablet sesudah makan bila nyeri',
+        hargaSatuan: 15000,
+        createdAt: pastDate.add(const Duration(hours: 10, minutes: 18)),
+      ),
+      ObatResep(
+        obatId: 'ob-4',
+        reservasiId: 'r-5',
+        namaObat: 'Vitamin C 500 mg',
+        jumlah: 2,
+        dosis: '1 strip (10 kaplet)',
+        aturanPakai: '1x1 kaplet sehari setelah makan pagi',
+        hargaSatuan: 10000,
+        createdAt: pastDate.add(const Duration(hours: 10, minutes: 19)),
+      ),
+    ];
+
     return ClinicDatabaseState(
       users: users,
       pasien: pasien,
@@ -546,6 +589,7 @@ class LocalKlinikRepository implements KlinikRepository {
       pengingat: pengingat,
       riwayat: riwayat,
       notifikasi: notifikasi,
+      obatResep: obatResep,
     );
   }
 }

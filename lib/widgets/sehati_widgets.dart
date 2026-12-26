@@ -60,7 +60,26 @@ class SehatiWordmark extends StatelessWidget {
   }
 }
 
-/// Tombol kembali kotak rounded mint sesuai header Figma (`Kembali`).
+/// Dekorasi kartu lembut modern dengan warna identitas Klinik Sehati.
+BoxDecoration sehatiCardDecoration({
+  Color color = SehatiColors.warmWhite,
+  Color borderColor = SehatiColors.cardBorder,
+  double radius = SehatiTheme.radiusCard,
+}) =>
+    BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: borderColor, width: 1),
+      boxShadow: const [
+        BoxShadow(
+          color: SehatiColors.cardShadow,
+          blurRadius: 14,
+          offset: Offset(0, 4),
+        ),
+      ],
+    );
+
+/// Tombol kembali ikon panah seragam di seluruh halaman Admin & Pasien.
 class SehatiBackButton extends StatelessWidget {
   const SehatiBackButton({super.key, required this.onPressed});
 
@@ -68,19 +87,53 @@ class SehatiBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: SehatiColors.softMint,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
+    return Tooltip(
+      message: 'Sebelumnya',
+      child: Material(
+        color: SehatiColors.softMint,
         borderRadius: BorderRadius.circular(12),
-        onTap: onPressed,
-        child: const SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(
-            Icons.chevron_left_rounded,
-            color: SehatiColors.forestInk,
-            size: 26,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onPressed,
+          child: const SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              Icons.arrow_back_rounded,
+              color: SehatiColors.forestInk,
+              size: 22,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol tutup ikon X seragam untuk seluruh dialog, popup, dan bottom sheet.
+class SehatiCloseButton extends StatelessWidget {
+  const SehatiCloseButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Tutup',
+      child: Material(
+        color: SehatiColors.softMint.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onPressed,
+          child: const SizedBox(
+            width: 34,
+            height: 34,
+            child: Icon(
+              Icons.close_rounded,
+              color: SehatiColors.forestInk,
+              size: 20,
+            ),
           ),
         ),
       ),
@@ -675,9 +728,14 @@ Future<({bool removed, String? dataUrl})?> showSehatiPhotoPicker(
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            Text(title, style: SehatiTheme.sectionTitle),
             const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: Text(title, style: SehatiTheme.sectionTitle)),
+                SehatiCloseButton(onPressed: () => Navigator.pop(ctx)),
+              ],
+            ),
+            const SizedBox(height: 10),
             ListTile(
               leading: const CircleAvatar(
                 backgroundColor: SehatiColors.softMint,
@@ -745,36 +803,40 @@ Future<({bool removed, String? dataUrl})?> showSehatiPhotoPicker(
   }
 }
 
-/// Diagram donat status reservasi persis Figma (`Admin / 02 / Dasbor admin`, node 2121:1146).
+/// Diagram donat status reservasi interaktif dengan total tepat di tengah.
+/// Setiap kategori dapat diketuk untuk langsung membuka daftar sesuai status.
 class SehatiStatusDonutChart extends StatelessWidget {
   const SehatiStatusDonutChart({
     super.key,
     required this.terdaftar,
     required this.dipanggil,
     required this.selesai,
+    this.onSelectStatus,
   });
 
   final int terdaftar;
   final int dipanggil;
   final int selesai;
+  final ValueChanged<AntreanStatus>? onSelectStatus;
 
   @override
   Widget build(BuildContext context) {
     final total = terdaftar + dipanggil + selesai;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 700),
+          duration: const Duration(milliseconds: 760),
           curve: Curves.easeOutCubic,
           builder: (context, progress, _) => SizedBox(
-            width: 116,
-            height: 116,
+            width: 128,
+            height: 128,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 CustomPaint(
-                  size: const Size(116, 116),
+                  size: const Size(128, 128),
                   painter: _DonutChartPainter(
                     terdaftar: terdaftar,
                     dipanggil: dipanggil,
@@ -782,52 +844,76 @@ class SehatiStatusDonutChart extends StatelessWidget {
                     progress: progress,
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$total',
-                      style: SehatiTheme.pageTitle.copyWith(
-                        fontSize: 22,
-                        height: 1.05,
-                        color: SehatiColors.forestInk,
-                      ),
+                Positioned.fill(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '$total',
+                          textAlign: TextAlign.center,
+                          style: SehatiTheme.pageTitle.copyWith(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            height: 1.05,
+                            color: SehatiColors.forestInk,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'reservasi',
+                          textAlign: TextAlign.center,
+                          style: SehatiTheme.caption.copyWith(
+                            fontSize: 11,
+                            height: 1.15,
+                            color: SehatiColors.slateGreen,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      'reservasi',
-                      style: SehatiTheme.caption.copyWith(
-                        fontSize: 11,
-                        height: 1.2,
-                        color: SehatiColors.slateGreen,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(width: 20),
+        const SizedBox(width: 18),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _DonutLegendRow(
                 color: SehatiColors.infoFg,
+                bgColor: SehatiColors.infoBg,
                 label: 'Terdaftar',
                 count: terdaftar,
+                total: total,
+                onTap: onSelectStatus == null
+                    ? null
+                    : () => onSelectStatus!(AntreanStatus.terdaftar),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               _DonutLegendRow(
                 color: SehatiColors.warningFg,
+                bgColor: SehatiColors.warningBg,
                 label: 'Dipanggil',
                 count: dipanggil,
+                total: total,
+                onTap: onSelectStatus == null
+                    ? null
+                    : () => onSelectStatus!(AntreanStatus.dipanggil),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               _DonutLegendRow(
                 color: SehatiColors.leafGreen,
+                bgColor: SehatiColors.softMint,
                 label: 'Selesai',
                 count: selesai,
+                total: total,
+                onTap: onSelectStatus == null
+                    ? null
+                    : () => onSelectStatus!(AntreanStatus.selesai),
               ),
             ],
           ),
@@ -840,38 +926,80 @@ class SehatiStatusDonutChart extends StatelessWidget {
 class _DonutLegendRow extends StatelessWidget {
   const _DonutLegendRow({
     required this.color,
+    required this.bgColor,
     required this.label,
     required this.count,
+    required this.total,
+    this.onTap,
   });
 
   final Color color;
+  final Color bgColor;
   final String label;
   final int count;
+  final int total;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(3),
+    final pct = total > 0 ? ((count / total) * 100).round() : 0;
+    return Material(
+      color: onTap != null ? bgColor.withValues(alpha: 0.55) : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: SehatiTheme.bodyStrong.copyWith(
+                        fontSize: 13,
+                        color: SehatiColors.forestInk,
+                      ),
+                    ),
+                    Text(
+                      '$pct%',
+                      style: SehatiTheme.caption.copyWith(
+                        fontSize: 11,
+                        height: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$count',
+                style: SehatiTheme.bodyStrong.copyWith(
+                  fontSize: 15.5,
+                  color: color,
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right_rounded, size: 17, color: color),
+              ],
+            ],
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            label,
-            style: SehatiTheme.body.copyWith(fontSize: 14),
-          ),
-        ),
-        Text(
-          '$count',
-          style: SehatiTheme.bodyStrong.copyWith(fontSize: 15),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -941,7 +1069,7 @@ class ResponsiveBody extends StatelessWidget {
     super.key,
     required this.child,
     this.maxWidth = SehatiTheme.maxContentWidth,
-    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 24),
+    this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 36),
   });
 
   final Widget child;
@@ -1389,23 +1517,26 @@ class MetricCard extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: SehatiTheme.label.copyWith(
                     color: foreground,
                     fontSize: 12.5,
                   ),
                 ),
+                const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
+                  alignment: Alignment.center,
                   child: SehatiAnimatedCount(
                     text: value,
+                    textAlign: TextAlign.center,
                     style: SehatiTheme.pageTitle.copyWith(
                       color: foreground,
                       fontSize: 24,
@@ -1597,6 +1728,190 @@ class SehatiMenuTile extends StatelessWidget {
   }
 }
 
+/// Kartu interaktif daftar obat resep yang terhubung langsung dengan tabel `obat_resep`.
+class SehatiObatListSection extends StatefulWidget {
+  const SehatiObatListSection({
+    super.key,
+    required this.items,
+    this.title = 'Daftar obat resep',
+    this.initiallyExpanded = false,
+    this.emptyText = 'Belum ada obat resep yang tercatat untuk kunjungan ini.',
+    this.onAdd,
+    this.onDelete,
+  });
+
+  final List<ObatResep> items;
+  final String title;
+  final bool initiallyExpanded;
+  final String emptyText;
+  final VoidCallback? onAdd;
+  final ValueChanged<ObatResep>? onDelete;
+
+  @override
+  State<SehatiObatListSection> createState() => _SehatiObatListSectionState();
+}
+
+class _SehatiObatListSectionState extends State<SehatiObatListSection> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.items.fold<int>(0, (sum, o) => sum + o.subtotal);
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.all(15),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: SehatiColors.softMint,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.medication_outlined,
+                      color: SehatiColors.leafGreen,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.title, style: SehatiTheme.bodyStrong),
+                        Text(
+                          widget.items.isEmpty
+                              ? 'Belum ada resep tercatat'
+                              : '${widget.items.length} jenis obat · ${SehatiFormat.rupiah(total)}',
+                          style: SehatiTheme.caption.copyWith(fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    duration: const Duration(milliseconds: 220),
+                    turns: _expanded ? 0.5 : 0,
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: SehatiColors.leafGreen,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 240),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 0, 15, 15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Divider(height: 12),
+                  if (widget.items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(widget.emptyText, style: SehatiTheme.caption),
+                    )
+                  else
+                    ...widget.items.map(
+                      (o) => Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: SehatiColors.ivory.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: SehatiColors.cardBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    o.namaObat,
+                                    style: SehatiTheme.bodyStrong
+                                        .copyWith(fontSize: 14),
+                                  ),
+                                ),
+                                if (widget.onDelete != null)
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Hapus obat',
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                      color: SehatiColors.errorFg,
+                                    ),
+                                    onPressed: () => widget.onDelete!(o),
+                                  ),
+                              ],
+                            ),
+                            if (o.dosis.isNotEmpty)
+                              Text('Dosis: ${o.dosis}',
+                                  style: SehatiTheme.caption
+                                      .copyWith(fontSize: 12)),
+                            if (o.aturanPakai.isNotEmpty)
+                              Text('Aturan pakai: ${o.aturanPakai}',
+                                  style: SehatiTheme.caption.copyWith(
+                                      fontSize: 12,
+                                      color: SehatiColors.forestInk)),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${o.jumlah} x ${SehatiFormat.rupiah(o.hargaSatuan)}',
+                                  style: SehatiTheme.caption
+                                      .copyWith(fontSize: 12),
+                                ),
+                                Text(
+                                  SehatiFormat.rupiah(o.subtotal),
+                                  style: SehatiTheme.bodyStrong.copyWith(
+                                    fontSize: 13.5,
+                                    color: SehatiColors.leafGreen,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (widget.onAdd != null) ...[
+                    const SizedBox(height: 4),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(42),
+                      ),
+                      onPressed: widget.onAdd,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Tambah obat'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 Future<bool> showSehatiConfirmDialog({
   required BuildContext context,
   required String title,
@@ -1610,9 +1925,10 @@ Future<bool> showSehatiConfirmDialog({
     builder: (ctx) => AlertDialog(
       title: Row(
         children: [
-          const SehatiLogoMark(size: 28),
+          const SehatiLogoMark(size: 26),
           const SizedBox(width: 10),
           Expanded(child: Text(title, style: SehatiTheme.sectionTitle)),
+          SehatiCloseButton(onPressed: () => Navigator.pop(ctx, false)),
         ],
       ),
       content: Text(message, style: SehatiTheme.body.copyWith(fontSize: 14)),

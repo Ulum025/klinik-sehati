@@ -276,22 +276,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       ),
                       SizedBox(
-                        height: 44,
+                        height: 48,
                         child: _index > 0
                             ? Align(
                                 alignment: Alignment.centerLeft,
-                                child: TextButton(
-                                  style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                  onPressed: _back,
-                                  child: Text(
-                                    'Kembali',
-                                    style: SehatiTheme.label.copyWith(
-                                      color: SehatiColors.leafGreen,
-                                    ),
-                                  ),
-                                ),
+                                child: SehatiBackButton(onPressed: _back),
                               )
                             : const SizedBox.shrink(),
                       ),

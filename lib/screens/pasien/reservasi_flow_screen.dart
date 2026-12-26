@@ -5,13 +5,15 @@ import '../../models/klinik_models.dart';
 import '../../services/formatters.dart';
 import '../../state/klinik_controller.dart';
 import '../../widgets/sehati_widgets.dart';
+import 'riwayat_screen.dart';
 
-/// P11–P19 & P28 · Alur Reservasi 6 langkah:
-/// 1. Status pasien (Baru / Lama + Verifikasi RM)
+/// P11–P19 & P28 · Alur Reservasi 6 langkah terintegrasi:
+/// Indikator progres **selalu tersemat di bagian paling atas** halaman.
+/// 1. Identitas pasien (Baru / Lama + Verifikasi RM)
 /// 2. Pilih Poli
-/// 3. Pilih Dokter (pencarian F4)
-/// 4. Pilih Jadwal & Jam (validasi kuota)
-/// 5. Pilih Penjamin (Umum / BPJS Kesehatan)
+/// 3. Pilih Dokter (foto besar, jadwal, tarif "Mulai dari...")
+/// 4. Pilih Tahun, Bulan, Tanggal & Jam (dari jadwal DB, sembunyikan slot penuh)
+/// 5. Pilih Penjamin (Umum / BPJS Kesehatan — tanpa nominal obat fiktif)
 /// 6. Konfirmasi & Tiket Nomor Antrean (P19)
 class ReservasiFlowScreen extends StatefulWidget {
   const ReservasiFlowScreen({
@@ -34,6 +36,15 @@ class ReservasiFlowScreen extends StatefulWidget {
 }
 
 class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
+  static const _stepNames = [
+    'Pasien',
+    'Poli',
+    'Dokter',
+    'Jadwal',
+    'Penjamin',
+    'Konfirmasi',
+  ];
+
   int _step = 1; // 1..6, 7 = tiket berhasil
   String _patientMode = ''; // 'baru' | 'lama' | ''
   PasienProfile? _verifiedPasien;
@@ -52,13 +63,15 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
   String? _poliId;
   Dokter? _selectedDokter;
   String _dokterQuery = '';
+  int? _filterYear;
+  int? _filterMonth;
   JadwalPraktik? _selectedJadwal;
-  String _selectedJam = '08.00';
+  String? _selectedJam;
   PenjaminType _penjamin = PenjaminType.umum;
   final _keluhanCtrl = TextEditingController();
 
   Reservasi? _created;
-  String? _submitError;
+  String? _stepError;
   bool _saving = false;
 
   @override
@@ -70,12 +83,9 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
       if (doc != null) {
         _selectedDokter = doc;
         _poliId ??= doc.poliId;
-        final jList = widget.controller.activeJadwalList
-            .where((j) => j.dokterId == doc.dokterId)
-            .toList();
+        final jList = _availableSchedulesForDoctor(doc.dokterId);
         if (jList.isNotEmpty) {
-          _selectedJadwal = jList.first;
-          _selectedJam = _slotsForJadwal(jList.first).first;
+          _applySelectedJadwal(jList.first);
         }
       }
     }
@@ -102,14 +112,24 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
     super.dispose();
   }
 
-  List<String> _slotsForJadwal(JadwalPraktik j) {
-    final startHour =
-        int.tryParse(j.jamMulai.split(RegExp(r'[:.]')).first) ?? 8;
-    return List.generate(6, (i) {
-      final h = startHour + (i ~/ 2);
-      final m = (i % 2) * 30;
-      return '${h.toString().padLeft(2, '0')}.${m.toString().padLeft(2, '0')}';
-    });
+  List<JadwalPraktik> _availableSchedulesForDoctor(String? dokterId) {
+    final c = widget.controller;
+    return c.activeJadwalList.where((j) {
+      if (dokterId != null && j.dokterId != dokterId) return false;
+      return c.availableSlotsForJadwal(j).isNotEmpty;
+    }).toList()
+      ..sort((a, b) {
+        final d = a.tanggal.compareTo(b.tanggal);
+        return d != 0 ? d : a.jamMulai.compareTo(b.jamMulai);
+      });
+  }
+
+  void _applySelectedJadwal(JadwalPraktik j) {
+    final slots = widget.controller.availableSlotsForJadwal(j);
+    _selectedJadwal = j;
+    _filterYear = j.tanggal.year;
+    _filterMonth = j.tanggal.month;
+    _selectedJam = slots.isNotEmpty ? slots.first : null;
   }
 
   Future<void> _verifyRm() async {
@@ -127,7 +147,8 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
     setState(() {
       if (found == null) {
         _rmError = true;
-        _rmMessage = 'Nomor rekam medis "$raw" tidak ditemukan. Periksa kembali.';
+        _rmMessage =
+            'Nomor rekam medis "$raw" tidak ditemukan. Periksa kembali.';
         _verifiedPasien = null;
       } else {
         _rmError = false;
@@ -140,11 +161,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
 
   Future<void> _saveDataBaru() async {
     if (!_baruKey.currentState!.validate()) {
-      showSehatiSnackBar(
-        context,
-        'Periksa kembali isian yang ditandai merah.',
-        isError: true,
-      );
+      setState(() => _stepError = 'Lengkapi seluruh kolom identitas wajib.');
       return;
     }
     final res = await widget.controller.updatePasienDataBaru(
@@ -156,31 +173,56 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
     );
     if (!mounted) return;
     if (!res.isOk) {
-      showSehatiSnackBar(context, res.message, isError: true);
+      setState(() => _stepError = res.message);
       return;
     }
     setState(() {
+      _stepError = null;
       _verifiedPasien = widget.controller.currentPasienProfile;
-      _step = _selectedDokter != null
-          ? 4
-          : (_poliId != null ? 3 : 2);
+      _step = _selectedDokter != null ? 4 : (_poliId != null ? 3 : 2);
+    });
+  }
+
+  void _validateAndAdvanceFromStep4() {
+    if (_selectedJadwal == null) {
+      setState(() => _stepError = 'Pilih tanggal jadwal praktik terlebih dahulu.');
+      return;
+    }
+    final slots = widget.controller.availableSlotsForJadwal(_selectedJadwal!);
+    if (slots.isEmpty) {
+      setState(() => _stepError =
+          'Jadwal ini sudah penuh. Silakan pilih tanggal lain.');
+      return;
+    }
+    if (_selectedJam == null || !slots.contains(_selectedJam)) {
+      setState(() => _stepError = 'Pilih jam kunjungan yang tersedia.');
+      return;
+    }
+    setState(() {
+      _stepError = null;
+      _step = 5;
     });
   }
 
   Future<void> _confirmReservasi() async {
     final jadwal = _selectedJadwal;
-    if (jadwal == null) {
-      setState(() => _submitError = 'Silakan pilih jadwal terlebih dahulu.');
+    final jam = _selectedJam;
+    if (_verifiedPasien == null) {
+      setState(() => _stepError = 'Identitas pasien belum lengkap.');
+      return;
+    }
+    if (jadwal == null || jam == null) {
+      setState(() => _stepError = 'Pilih jadwal dan jam kunjungan terlebih dahulu.');
       return;
     }
     setState(() {
       _saving = true;
-      _submitError = null;
+      _stepError = null;
     });
     final res = await widget.controller.createReservasi(
       jadwal: jadwal,
       tanggal: jadwal.tanggal,
-      jam: _selectedJam,
+      jam: jam,
       penjamin: _penjamin,
       keluhan: _keluhanCtrl.text,
       pasienOverride: _verifiedPasien,
@@ -188,7 +230,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (!res.isOk) {
-      setState(() => _submitError = res.message);
+      setState(() => _stepError = res.message);
       showSehatiSnackBar(context, res.message, isError: true);
       return;
     }
@@ -201,7 +243,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
 
   void _goBackStep() {
     setState(() {
-      _submitError = null;
+      _stepError = null;
       if (_step == 1 && _patientMode.isNotEmpty) {
         _patientMode = '';
       } else if (_step > 1) {
@@ -218,78 +260,122 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
 
     final showBack = _step > 1 || _patientMode.isNotEmpty;
 
-    return SingleChildScrollView(
-      child: ResponsiveBody(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                if (showBack)
-                  IconButton(
-                    tooltip: 'Langkah sebelumnya',
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: _goBackStep,
-                  ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('RESERVASI : $_step DARI 6',
-                          style: SehatiTheme.eyebrow),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: List.generate(6, (i) {
-                          final active = i < _step;
-                          return Expanded(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 280),
-                              margin: EdgeInsets.only(right: i == 5 ? 0 : 6),
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: active
-                                    ? SehatiColors.leafGreen
-                                    : SehatiColors.softMint,
-                                borderRadius: BorderRadius.circular(99),
+    return Column(
+      children: [
+        // Indikator langkah SELALU berada di bagian paling atas halaman (sticky)
+        Container(
+          color: SehatiColors.ivory,
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: SehatiTheme.maxContentWidth),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: sehatiCardDecoration(
+                  color: SehatiColors.warmWhite,
+                  borderColor: SehatiColors.cardBorder,
+                  radius: 14,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        if (showBack) ...[
+                          SehatiBackButton(onPressed: _goBackStep),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'LANGKAH $_step DARI 6 · ${_stepNames[_step - 1].toUpperCase()}',
+                                style: SehatiTheme.eyebrow
+                                    .copyWith(fontSize: 11.5),
                               ),
-                            ),
-                          );
-                        }),
-                      ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: List.generate(6, (i) {
+                                  final done = i < _step;
+                                  return Expanded(
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 260),
+                                      margin: EdgeInsets.only(
+                                          right: i == 5 ? 0 : 5),
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: done
+                                            ? SehatiColors.leafGreen
+                                            : SehatiColors.softMint,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            child: ResponsiveBody(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 36),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.03, 0),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey('res-step-$_step-$_patientMode'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_stepError != null) ...[
+                        InfoBanner(
+                          icon: Icons.error_outline_rounded,
+                          text: _stepError!,
+                          foreground: SehatiColors.errorFg,
+                          background: SehatiColors.errorBg,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      switch (_step) {
+                        1 => _buildStep1Pasien(),
+                        2 => _buildStep2Poli(),
+                        3 => _buildStep3Dokter(),
+                        4 => _buildStep4Jadwal(),
+                        5 => _buildStep5Penjamin(),
+                        _ => _buildStep6Konfirmasi(),
+                      },
                     ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
-              switchInCurve: Curves.easeOutCubic,
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0.04, 0),
-                    end: Offset.zero,
-                  ).animate(anim),
-                  child: child,
-                ),
-              ),
-              child: KeyedSubtree(
-                key: ValueKey('res-step-$_step-$_patientMode'),
-                child: switch (_step) {
-                  1 => _buildStep1Pasien(),
-                  2 => _buildStep2Poli(),
-                  3 => _buildStep3Dokter(),
-                  4 => _buildStep4Jadwal(),
-                  5 => _buildStep5Penjamin(),
-                  _ => _buildStep6Konfirmasi(),
-                },
               ),
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -397,17 +483,12 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                 const InfoBanner(
                   icon: Icons.info_outline_rounded,
                   text:
-                      'Nomor rekam medis berlaku seumur hidup untuk seluruh kunjungan Anda di Klinik Sehati.',
+                      'Nomor rekam medis tetap sama untuk seluruh kunjungan Anda di Klinik Sehati.',
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _saveDataBaru,
                   child: const Text('Simpan dan lanjutkan'),
-                ),
-                const SizedBox(height: 6),
-                TextButton(
-                  onPressed: () => setState(() => _patientMode = ''),
-                  child: const Text('Pilih ulang status pasien'),
                 ),
               ],
             ),
@@ -462,18 +543,15 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _verifiedPasien == null
-                    ? null
+                    ? () => setState(() =>
+                        _stepError = 'Verifikasi nomor RM terlebih dahulu.')
                     : () => setState(() {
+                          _stepError = null;
                           _step = _selectedDokter != null
                               ? 4
                               : (_poliId != null ? 3 : 2);
                         }),
                 child: const Text('Lanjut pilih layanan'),
-              ),
-              const SizedBox(height: 6),
-              TextButton(
-                onPressed: () => setState(() => _patientMode = ''),
-                child: const Text('Pilih ulang status pasien'),
               ),
             ],
           ),
@@ -492,7 +570,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
           InfoBanner(
             icon: Icons.verified_user_outlined,
             text:
-                'Profil aktif: ${_verifiedPasien!.nama} (${_verifiedPasien!.nomorRm}). Pilih Pasien lama untuk langsung melanjutkan.',
+                'Profil aktif: ${_verifiedPasien!.nama} (${_verifiedPasien!.nomorRm}). Data riwayat tersambung otomatis.',
             foreground: SehatiColors.successFg,
             background: SehatiColors.successBg,
           ),
@@ -502,19 +580,25 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
           icon: Icons.person_add_alt_1_rounded,
           title: 'Pasien baru',
           subtitle: 'Belum memiliki atau ingin melengkapi data identitas.',
-          onTap: () => setState(() => _patientMode = 'baru'),
+          onTap: () => setState(() {
+            _stepError = null;
+            _patientMode = 'baru';
+          }),
         ),
         const SizedBox(height: 10),
         _ChoiceCard(
           icon: Icons.badge_rounded,
           title: 'Pasien lama',
           subtitle: 'Sudah memiliki nomor rekam medis di Klinik Sehati.',
-          onTap: () => setState(() => _patientMode = 'lama'),
+          onTap: () => setState(() {
+            _stepError = null;
+            _patientMode = 'lama';
+          }),
         ),
         const SizedBox(height: 14),
         const InfoBanner(
           icon: Icons.info_outline_rounded,
-          text: 'Nomor rekam medis berlaku seumur hidup.',
+          text: 'Setiap kunjungan baru tersimpan sebagai riwayat terpisah dengan nomor RM yang sama.',
         ),
       ],
     );
@@ -538,9 +622,13 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
                 onTap: () => setState(() {
+                  _stepError = null;
+                  if (_poliId != p.poliId) {
+                    _selectedDokter = null;
+                    _selectedJadwal = null;
+                    _selectedJam = null;
+                  }
                   _poliId = p.poliId;
-                  _selectedDokter = null;
-                  _selectedJadwal = null;
                   _step = 3;
                 }),
                 child: Padding(
@@ -575,7 +663,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                         ),
                       ),
                       const Icon(Icons.chevron_right_rounded,
-                          color: SehatiColors.forestInk),
+                          color: SehatiColors.leafGreen),
                     ],
                   ),
                 ),
@@ -603,13 +691,13 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
         Text('Pilih dokter', style: SehatiTheme.pageTitle),
         const SizedBox(height: 4),
         Text(
-          'Dokter berpengalaman, siap mendampingi.',
-          style: SehatiTheme.body.copyWith(fontSize: 14),
+          'Dokter berpengalaman sesuai poli pilihan Anda.',
+          style: SehatiTheme.caption,
         ),
         const SizedBox(height: 12),
         if (_poliId != null) ...[
           Container(
-            height: 44,
+            height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: SehatiColors.softMint,
@@ -654,37 +742,36 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
           )
         else
           ...dokterDiPoli.map((d) {
-            final jadwalList = widget.controller.activeJadwalList
-                .where((j) => j.dokterId == d.dokterId)
-                .toList();
+            final jadwalList = _availableSchedulesForDoctor(d.dokterId);
+            final hasSlot = jadwalList.isNotEmpty;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 12),
               child: Card(
                 color: _selectedDokter?.dokterId == d.dokterId
                     ? SehatiColors.softMint
                     : SehatiColors.warmWhite,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
-                  onTap: () => setState(() {
-                    _selectedDokter = d;
-                    if (jadwalList.isNotEmpty) {
-                      _selectedJadwal = jadwalList.first;
-                      _selectedJam = _slotsForJadwal(jadwalList.first).first;
-                    } else {
-                      _selectedJadwal = null;
-                    }
-                    _step = 4;
-                  }),
+                  onTap: !hasSlot
+                      ? () => setState(() => _stepError =
+                          '${d.nama} belum memiliki jadwal dengan kuota tersedia.')
+                      : () => setState(() {
+                            _stepError = null;
+                            _selectedDokter = d;
+                            _applySelectedJadwal(jadwalList.first);
+                            _step = 4;
+                          }),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(14),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SehatiDokterAvatar(
                           nama: d.nama,
                           fotoPath: d.fotoPath,
-                          width: 52,
-                          height: 60,
+                          width: 64,
+                          height: 78,
+                          radius: 14,
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -692,31 +779,43 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(d.nama, style: SehatiTheme.bodyStrong),
-                              const SizedBox(height: 4),
                               Text(
-                                '${d.pengalamanTahun} tahun pengalaman · ${jadwalList.isNotEmpty ? '${jadwalList.first.jamMulai}–${jadwalList.first.jamSelesai}' : 'Belum ada jadwal'}',
-                                style: SehatiTheme.body.copyWith(
-                                  fontSize: 13,
-                                  color: SehatiColors.forestInk,
+                                '${d.spesialisasi} · ${d.pengalamanTahun} thn',
+                                style: SehatiTheme.caption
+                                    .copyWith(fontSize: 12.5),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                hasSlot
+                                    ? '${jadwalList.first.hari} · ${jadwalList.first.rentangJam}'
+                                    : 'Jadwal penuh / belum tersedia',
+                                style: SehatiTheme.caption.copyWith(
+                                  fontSize: 12,
+                                  color: hasSlot
+                                      ? SehatiColors.forestInk
+                                      : SehatiColors.warningFg,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                SehatiFormat.rupiah(d.biaya),
-                                style: SehatiTheme.caption,
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                jadwalList.isEmpty
-                                    ? 'Belum ada jadwal'
-                                    : 'Jadwal tersedia',
-                                style: SehatiTheme.label.copyWith(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: jadwalList.isEmpty
-                                      ? SehatiColors.warningFg
-                                      : SehatiColors.leafGreen,
-                                ),
+                              const SizedBox(height: 6),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'Mulai ${SehatiFormat.rupiah(d.biaya)}',
+                                      style: SehatiTheme.label.copyWith(
+                                        fontSize: 12.5,
+                                        color: SehatiColors.leafGreen,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  hasSlot
+                                      ? StatusBadge.success(
+                                          '${jadwalList.length} jadwal')
+                                      : StatusBadge.warning('Penuh'),
+                                ],
                               ),
                             ],
                           ),
@@ -734,32 +833,136 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
 
   Widget _buildStep4Jadwal() {
     final doc = _selectedDokter;
-    final jadwals = widget.controller.activeJadwalList
-        .where((j) => doc == null || j.dokterId == doc.dokterId)
-        .toList();
+    final allAvailable = _availableSchedulesForDoctor(doc?.dokterId);
+
+    // Kumpulkan Tahun & Bulan unik dari jadwal tersedia di database
+    final years = allAvailable.map((j) => j.tanggal.year).toSet().toList()
+      ..sort();
+    final activeYear =
+        years.contains(_filterYear) ? _filterYear : (years.isEmpty ? null : years.first);
+    final months = allAvailable
+        .where((j) => activeYear == null || j.tanggal.year == activeYear)
+        .map((j) => j.tanggal.month)
+        .toSet()
+        .toList()
+      ..sort();
+    final activeMonth = months.contains(_filterMonth)
+        ? _filterMonth
+        : (months.isEmpty ? null : months.first);
+
+    final filteredDates = allAvailable.where((j) {
+      if (activeYear != null && j.tanggal.year != activeYear) return false;
+      if (activeMonth != null && j.tanggal.month != activeMonth) return false;
+      return true;
+    }).toList();
+
+    final availableSlots = _selectedJadwal != null
+        ? widget.controller.availableSlotsForJadwal(_selectedJadwal!)
+        : const <String>[];
+
+    const monthNames = [
+      '',
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Pilih waktu kunjungan', style: SehatiTheme.pageTitle),
-        Text(doc?.nama ?? 'Atur jadwal sesuai kenyamanan Anda.',
-            style: SehatiTheme.caption),
-        const SizedBox(height: 16),
-        if (jadwals.isEmpty)
+        Text(
+          doc != null
+              ? '${doc.nama} · hanya menampilkan jadwal & jam yang tersedia.'
+              : 'Atur jadwal sesuai ketersediaan praktik.',
+          style: SehatiTheme.caption,
+        ),
+        const SizedBox(height: 14),
+        if (allAvailable.isEmpty)
           EmptyStateView(
             icon: Icons.event_busy_outlined,
-            title: 'Jadwal belum tersedia',
-            message: 'Dokter ini belum memiliki jadwal praktik aktif.',
+            title: 'Tidak ada jadwal tersedia',
+            message:
+                'Seluruh jadwal dokter ini sedang penuh atau belum diaktifkan oleh admin.',
             actionLabel: 'Pilih dokter lain',
             onAction: () => setState(() => _step = 3),
           )
         else ...[
+          // Pemilih Tahun & Bulan seragam
+          Row(
+            children: [
+              Expanded(
+                child: SehatiFormField(
+                  label: 'Tahun',
+                  requiredField: true,
+                  child: DropdownButtonFormField<int>(
+                    initialValue: activeYear,
+                    items: years
+                        .map((y) => DropdownMenuItem(value: y, child: Text('$y')))
+                        .toList(),
+                    onChanged: (y) {
+                      if (y == null) return;
+                      setState(() {
+                        _filterYear = y;
+                        _filterMonth = null;
+                        final match = allAvailable
+                            .where((j) => j.tanggal.year == y)
+                            .toList();
+                        if (match.isNotEmpty) {
+                          _applySelectedJadwal(match.first);
+                        }
+                      });
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SehatiFormField(
+                  label: 'Bulan',
+                  requiredField: true,
+                  child: DropdownButtonFormField<int>(
+                    initialValue: activeMonth,
+                    items: months
+                        .map((m) =>
+                            DropdownMenuItem(value: m, child: Text(monthNames[m])))
+                        .toList(),
+                    onChanged: (m) {
+                      if (m == null) return;
+                      setState(() {
+                        _filterMonth = m;
+                        final match = allAvailable
+                            .where((j) =>
+                                j.tanggal.year == activeYear &&
+                                j.tanggal.month == m)
+                            .toList();
+                        if (match.isNotEmpty) {
+                          _applySelectedJadwal(match.first);
+                        }
+                      });
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           Text('Tanggal praktik tersedia', style: SehatiTheme.label),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: jadwals.map((j) {
+            children: filteredDates.map((j) {
               final sisa = widget.controller.remainingKuotaForJadwal(j);
               final selected = _selectedJadwal?.jadwalId == j.jadwalId;
               return ChoiceChip(
@@ -770,57 +973,63 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${SehatiFormat.dayShort(j.tanggal)}, ${SehatiFormat.dateCompact(j.tanggal)}',
-                      style: SehatiTheme.bodyStrong.copyWith(fontSize: 13),
+                      SehatiFormat.dateLong(j.tanggal),
+                      style: SehatiTheme.bodyStrong.copyWith(fontSize: 12.5),
                     ),
                     Text(
-                      sisa == 0
-                          ? '${j.rentangJam} · Penuh'
-                          : '${j.rentangJam} · Sisa $sisa',
+                      '${j.rentangJam} · Sisa $sisa kuota',
                       style: SehatiTheme.caption.copyWith(
                         fontSize: 11.5,
-                        color: sisa == 0
-                            ? SehatiColors.errorFg
-                            : SehatiColors.slateGreen,
+                        color: SehatiColors.leafGreen,
                       ),
                     ),
                   ],
                 ),
-                onSelected: sisa == 0
-                    ? null
-                    : (_) => setState(() {
-                          _selectedJadwal = j;
-                          _selectedJam = _slotsForJadwal(j).first;
-                        }),
+                onSelected: (_) => setState(() {
+                  _stepError = null;
+                  _applySelectedJadwal(j);
+                }),
               );
             }).toList(),
           ),
           if (_selectedJadwal != null) ...[
             const SizedBox(height: 18),
-            Text('Pilih jam kunjungan', style: SehatiTheme.label),
+            Text('Pilih jam kunjungan tersedia', style: SehatiTheme.label),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _slotsForJadwal(_selectedJadwal!).map((slot) {
-                final selected = _selectedJam == slot;
-                return ChoiceChip(
-                  selected: selected,
-                  selectedColor: SehatiColors.leafGreen,
-                  labelStyle: SehatiTheme.button.copyWith(
-                    color: selected
-                        ? SehatiColors.warmWhite
-                        : SehatiColors.forestInk,
-                  ),
-                  label: Text(slot),
-                  onSelected: (_) => setState(() => _selectedJam = slot),
-                );
-              }).toList(),
-            ),
+            if (availableSlots.isEmpty)
+              const InfoBanner(
+                icon: Icons.event_busy_outlined,
+                text: 'Semua jam pada tanggal ini sudah penuh. Pilih tanggal lain.',
+                foreground: SehatiColors.warningFg,
+                background: SehatiColors.warningBg,
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: availableSlots.map((slot) {
+                  final selected = _selectedJam == slot;
+                  return ChoiceChip(
+                    selected: selected,
+                    selectedColor: SehatiColors.leafGreen,
+                    labelStyle: SehatiTheme.button.copyWith(
+                      fontSize: 13.5,
+                      color: selected
+                          ? SehatiColors.warmWhite
+                          : SehatiColors.forestInk,
+                    ),
+                    label: Text(slot),
+                    onSelected: (_) => setState(() {
+                      _stepError = null;
+                      _selectedJam = slot;
+                    }),
+                  );
+                }).toList(),
+              ),
             const SizedBox(height: 16),
             SehatiFormField(
               label: 'Keluhan singkat',
-              helperText: 'Opsional — membantu petugas menyiapkan layanan.',
+              helperText: 'Opsional — membantu petugas menyiapkan pemeriksaan.',
               child: TextField(
                 controller: _keluhanCtrl,
                 maxLines: 2,
@@ -831,7 +1040,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
             ),
             const SizedBox(height: 18),
             FilledButton(
-              onPressed: () => setState(() => _step = 5),
+              onPressed: _validateAndAdvanceFromStep4,
               child: const Text('Lanjutkan'),
             ),
           ],
@@ -842,7 +1051,6 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
 
   Widget _buildStep5Penjamin() {
     final biayaPeriksa = _selectedDokter?.biaya ?? 50000;
-    const biayaObat = 35000;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -853,7 +1061,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
         _ChoiceCard(
           icon: Icons.payments_outlined,
           title: 'Umum',
-          subtitle: 'Bayar dengan QRIS atau tunai di loket setelah layanan.',
+          subtitle: 'Bayar dengan QRIS atau tunai di loket setelah pemeriksaan.',
           selected: _penjamin == PenjaminType.umum,
           onTap: () => setState(() => _penjamin = PenjaminType.umum),
         ),
@@ -873,19 +1081,18 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Perkiraan biaya', style: SehatiTheme.sectionTitle),
+                  Text('Estimasi tarif pemeriksaan',
+                      style: SehatiTheme.sectionTitle),
                   const SizedBox(height: 8),
                   KeyValueRow(
-                      label: 'Konsultasi',
-                      value: SehatiFormat.rupiah(biayaPeriksa)),
-                  KeyValueRow(
-                      label: 'Administrasi / Obat',
-                      value: SehatiFormat.rupiah(biayaObat)),
-                  const Divider(height: 18),
-                  KeyValueRow(
-                    label: 'Perkiraan total',
-                    value: SehatiFormat.rupiah(biayaPeriksa + biayaObat),
+                    label: 'Biaya pemeriksaan mulai dari',
+                    value: SehatiFormat.rupiah(biayaPeriksa),
+                    valueColor: SehatiColors.leafGreen,
                     strong: true,
+                  ),
+                  KeyValueRow(
+                    label: 'Biaya obat',
+                    value: 'Dihitung setelah pemeriksaan',
                   ),
                 ],
               ),
@@ -903,11 +1110,14 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
         const InfoBanner(
           icon: Icons.info_outline_rounded,
           text:
-              'Tidak perlu membayar saat reservasi. Tagihan terbit otomatis setelah pemeriksaan selesai.',
+              'Total akhir dihitung berdasarkan pemeriksaan dokter dan obat resep yang benar-benar diberikan.',
         ),
         const SizedBox(height: 18),
         FilledButton(
-          onPressed: () => setState(() => _step = 6),
+          onPressed: () => setState(() {
+            _stepError = null;
+            _step = 6;
+          }),
           child: Text('Lanjutkan · ${_penjamin.shortLabel}'),
         ),
       ],
@@ -918,8 +1128,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
     final poli = widget.controller.poliById(_poliId ?? '');
     final doc = _selectedDokter;
     final jadwal = _selectedJadwal;
-    final biaya =
-        _penjamin == PenjaminType.bpjs ? 0 : (doc?.biaya ?? 50000) + 35000;
+    final biayaPeriksa = doc?.biaya ?? 50000;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -928,15 +1137,6 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
         Text('Pastikan data Anda sudah sesuai sebelum konfirmasi.',
             style: SehatiTheme.caption),
         const SizedBox(height: 16),
-        if (_submitError != null) ...[
-          InfoBanner(
-            icon: Icons.error_outline_rounded,
-            text: _submitError!,
-            foreground: SehatiColors.errorFg,
-            background: SehatiColors.errorBg,
-          ),
-          const SizedBox(height: 12),
-        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
@@ -946,7 +1146,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                 Text(_verifiedPasien?.nama ?? '-',
                     style: SehatiTheme.sectionTitle),
                 Text(_verifiedPasien?.nomorRm ?? '-',
-                    style: SehatiTheme.caption),
+                    style: SehatiTheme.eyebrow),
                 const Divider(height: 22),
                 KeyValueRow(label: 'Poli', value: poli?.nama ?? '-'),
                 KeyValueRow(label: 'Dokter', value: doc?.nama ?? '-'),
@@ -956,19 +1156,25 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                       ? SehatiFormat.dateLong(jadwal.tanggal)
                       : '-',
                 ),
-                KeyValueRow(label: 'Jam', value: _selectedJam),
+                KeyValueRow(label: 'Jam', value: _selectedJam ?? '-'),
                 KeyValueRow(label: 'Penjamin', value: _penjamin.label),
                 if (_keluhanCtrl.text.trim().isNotEmpty)
                   KeyValueRow(
                       label: 'Keluhan', value: _keluhanCtrl.text.trim()),
                 const Divider(height: 22),
                 KeyValueRow(
-                  label: 'Perkiraan biaya',
+                  label: 'Biaya pemeriksaan',
                   value: _penjamin == PenjaminType.bpjs
                       ? 'Rp0 (BPJS)'
-                      : SehatiFormat.rupiah(biaya),
+                      : 'Mulai ${SehatiFormat.rupiah(biayaPeriksa)}',
+                  valueColor: SehatiColors.leafGreen,
                   strong: true,
                 ),
+                if (_penjamin == PenjaminType.umum)
+                  KeyValueRow(
+                    label: 'Biaya obat',
+                    value: 'Sesuai resep pasca periksa',
+                  ),
               ],
             ),
           ),
@@ -977,7 +1183,7 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
         const InfoBanner(
           icon: Icons.notifications_active_outlined,
           text:
-              'Nomor antrean diterbitkan per poli & tanggal. Pengingat lokal dijadwalkan otomatis 15 menit sebelum kunjungan.',
+              'Nomor antrean diterbitkan per poli & tanggal. Pengingat dijadwalkan otomatis 15 menit sebelum kunjungan.',
         ),
         const SizedBox(height: 18),
         FilledButton.icon(
@@ -1013,69 +1219,86 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Center(
               child: Container(
-                width: 72,
-                height: 72,
+                width: 68,
+                height: 68,
                 decoration: BoxDecoration(
                   color: SehatiColors.softMint,
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: const Icon(Icons.check_circle_rounded,
-                    size: 44, color: SehatiColors.leafGreen),
+                    size: 40, color: SehatiColors.leafGreen),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Text('Reservasi berhasil!',
                 textAlign: TextAlign.center, style: SehatiTheme.pageTitle),
             Text(
-                'Tunjukkan nomor antrean Anda kepada petugas saat tiba di klinik.',
-                textAlign: TextAlign.center,
-                style: SehatiTheme.caption),
-            const SizedBox(height: 20),
-            Card(
-              color: SehatiColors.warmWhite,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Text('NOMOR ANTREAN ANDA', style: SehatiTheme.eyebrow),
-                    const SizedBox(height: 6),
-                    Text(
-                      res.nomorAntrean,
-                      style: SehatiTheme.pageTitle.copyWith(
-                        fontSize: 42,
-                        color: SehatiColors.leafGreen,
-                        height: 1.15,
-                      ),
+              'Simpan dan tunjukkan nomor antrean Anda saat tiba di klinik.',
+              textAlign: TextAlign.center,
+              style: SehatiTheme.caption,
+            ),
+            const SizedBox(height: 18),
+            Container(
+              decoration: sehatiCardDecoration(),
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Text('NOMOR ANTREAN ANDA', style: SehatiTheme.eyebrow),
+                  const SizedBox(height: 8),
+                  Text(
+                    res.nomorAntrean,
+                    textAlign: TextAlign.center,
+                    style: SehatiTheme.pageTitle.copyWith(
+                      fontSize: 54,
+                      fontWeight: FontWeight.w700,
+                      color: SehatiColors.leafGreen,
+                      height: 1.05,
                     ),
-                    const SizedBox(height: 8),
-                    StatusBadge.antrean(res.status),
-                    const Divider(height: 26),
-                    KeyValueRow(label: 'Pasien', value: pasien?.nama ?? '-'),
-                    KeyValueRow(label: 'No. RM', value: pasien?.nomorRm ?? '-'),
-                    KeyValueRow(label: 'Poli', value: poli?.nama ?? '-'),
-                    KeyValueRow(label: 'Dokter', value: doc?.nama ?? '-'),
-                    KeyValueRow(
-                      label: 'Tanggal',
-                      value: SehatiFormat.dateLong(res.tanggal),
-                    ),
-                    KeyValueRow(label: 'Jam', value: res.jam),
-                    KeyValueRow(label: 'Penjamin', value: res.penjamin.label),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 8),
+                  StatusBadge.antrean(res.status),
+                  const Divider(height: 26),
+                  KeyValueRow(label: 'Pasien', value: pasien?.nama ?? '-'),
+                  KeyValueRow(label: 'No. RM', value: pasien?.nomorRm ?? '-'),
+                  KeyValueRow(label: 'Poli', value: poli?.nama ?? '-'),
+                  KeyValueRow(label: 'Dokter', value: doc?.nama ?? '-'),
+                  KeyValueRow(
+                    label: 'Tanggal',
+                    value: SehatiFormat.dateLong(res.tanggal),
+                  ),
+                  KeyValueRow(label: 'Jam', value: res.jam),
+                  KeyValueRow(label: 'Penjamin', value: res.penjamin.label),
+                ],
               ),
             ),
             const SizedBox(height: 18),
-            FilledButton(
+            FilledButton.icon(
               onPressed: widget.onCompleted,
-              child: const Text('Pantau antrean'),
+              icon: const Icon(Icons.queue_outlined),
+              label: const Text('Pantau antrean sekarang'),
             ),
             const SizedBox(height: 8),
-            OutlinedButton(
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DetailKunjunganScreen(
+                    controller: widget.controller,
+                    reservasiId: res.reservasiId,
+                    onBuatReservasiLagi: widget.onBackHome,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.assignment_outlined),
+              label: const Text('Lihat detail kunjungan'),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
               onPressed: widget.onBackHome,
-              child: const Text('Kembali ke beranda'),
+              child: const Text('Ke beranda'),
             ),
           ],
         ),
@@ -1106,7 +1329,7 @@ class _ChoiceCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
         side: BorderSide(
-          color: selected ? SehatiColors.leafGreen : SehatiColors.softDivider,
+          color: selected ? SehatiColors.leafGreen : SehatiColors.cardBorder,
           width: selected ? 1.6 : 1,
         ),
       ),

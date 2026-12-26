@@ -107,7 +107,17 @@ class AdminProfilScreen extends StatelessWidget {
                                 onTap: () => showDialog(
                                   context: context,
                                   builder: (ctx) => AlertDialog(
-                                    title: const Text('Hak akses admin'),
+                                    title: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text('Hak akses admin',
+                                              style: SehatiTheme.sectionTitle),
+                                        ),
+                                        SehatiCloseButton(
+                                          onPressed: () => Navigator.pop(ctx),
+                                        ),
+                                      ],
+                                    ),
                                     content: Text(
                                       'Admin mengelola data dokter, jadwal praktik, reservasi, antrean, verifikasi pembayaran, obat, dan laporan Klinik Sehati.',
                                       style: SehatiTheme.body

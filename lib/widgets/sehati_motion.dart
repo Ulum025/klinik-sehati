@@ -205,30 +205,134 @@ class _SehatiFloatState extends State<SehatiFloat>
   }
 }
 
-/// Angka metrik yang menghitung naik secara halus saat halaman dibuka.
+/// Angka metrik yang menghitung naik secara halus saat dibuka / masuk layar.
+/// Mendukung angka bulat maupun format Rupiah (`Rp85.000`).
 class SehatiAnimatedCount extends StatelessWidget {
   const SehatiAnimatedCount({
     super.key,
     required this.text,
     required this.style,
+    this.textAlign = TextAlign.start,
+    this.replayKey = 0,
   });
 
   final String text;
   final TextStyle style;
+  final TextAlign textAlign;
+  final int replayKey;
 
   @override
   Widget build(BuildContext context) {
-    final parsed = int.tryParse(text.trim());
-    if (parsed == null) {
-      return Text(text, style: style);
+    final trimmed = text.trim();
+    final isRupiah = trimmed.startsWith('Rp');
+    final digitsOnly = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+    final parsed = int.tryParse(digitsOnly);
+    if (parsed == null || (isRupiah && trimmed.contains(' '))) {
+      return Text(text, style: style, textAlign: textAlign);
     }
     return TweenAnimationBuilder<double>(
+      key: ValueKey('cnt-$replayKey-$text'),
       tween: Tween<double>(begin: 0, end: parsed.toDouble()),
-      duration: const Duration(milliseconds: 620),
+      duration: const Duration(milliseconds: 680),
       curve: Curves.easeOutCubic,
-      builder: (context, value, _) => Text(
-        '${value.round()}',
-        style: style,
+      builder: (context, value, _) {
+        final rounded = value.round();
+        if (!isRupiah) {
+          return Text('$rounded', style: style, textAlign: textAlign);
+        }
+        final raw = rounded.toString();
+        final buf = StringBuffer();
+        for (var i = 0; i < raw.length; i++) {
+          final rev = raw.length - i;
+          buf.write(raw[i]);
+          if (rev > 1 && rev % 3 == 1) buf.write('.');
+        }
+        return Text('Rp$buf', style: style, textAlign: textAlign);
+      },
+    );
+  }
+}
+
+/// Memicu animasi fade + slide halus **sekali** saat elemen masuk area layar
+/// (viewport) ketika pengguna menggulir halaman, tanpa mengulang berlebihan.
+class SehatiScrollReveal extends StatefulWidget {
+  const SehatiScrollReveal({
+    super.key,
+    required this.child,
+    this.delayMs = 0,
+    this.offsetY = 18,
+    this.onRevealed,
+  });
+
+  final Widget child;
+  final int delayMs;
+  final double offsetY;
+  final VoidCallback? onRevealed;
+
+  @override
+  State<SehatiScrollReveal> createState() => _SehatiScrollRevealState();
+}
+
+class _SehatiScrollRevealState extends State<SehatiScrollReveal>
+    with SingleTickerProviderStateMixin {
+  bool _revealed = false;
+  ScrollPosition? _position;
+  late final int _totalMs = widget.delayMs + 420;
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: _totalMs),
+  );
+  late final CurvedAnimation _curve = CurvedAnimation(
+    parent: _ctrl,
+    curve: Interval(
+      widget.delayMs / _totalMs,
+      1.0,
+      curve: Curves.easeOutCubic,
+    ),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextPos = Scrollable.maybeOf(context)?.position;
+    if (nextPos != _position) {
+      _position?.removeListener(_checkVisibility);
+      _position = nextPos;
+      _position?.addListener(_checkVisibility);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  void _checkVisibility() {
+    if (!mounted || _revealed) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || !box.attached) return;
+    final pos = box.localToGlobal(Offset.zero);
+    final screenH = MediaQuery.maybeOf(context)?.size.height ?? 900;
+    if (pos.dy < screenH * 0.96 && pos.dy + box.size.height > -20) {
+      _revealed = true;
+      _ctrl.forward();
+      widget.onRevealed?.call();
+    }
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_checkVisibility);
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curve,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: Offset(0, widget.offsetY / 100),
+          end: Offset.zero,
+        ).animate(_curve),
+        child: widget.child,
       ),
     );
   }
