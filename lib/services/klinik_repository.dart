@@ -577,6 +577,19 @@ class LocalKlinikRepository implements KlinikRepository {
       ),
     ];
 
+    final ulasan = [
+      Ulasan(
+        ulasanId: 'ul-1',
+        reservasiId: 'r-3',
+        pasienId: 'p-3',
+        dokterId: 'drg-rina',
+        rating: 5,
+        komentar:
+            'Pelayanan ramah, antrean tertib, dan penjelasan perawatan gigi sangat jelas.',
+        createdAt: today.add(const Duration(hours: 10, minutes: 30)),
+      ),
+    ];
+
     return ClinicDatabaseState(
       users: users,
       pasien: pasien,
@@ -590,6 +603,7 @@ class LocalKlinikRepository implements KlinikRepository {
       riwayat: riwayat,
       notifikasi: notifikasi,
       obatResep: obatResep,
+      ulasan: ulasan,
     );
   }
 }

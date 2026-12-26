@@ -190,6 +190,86 @@ class DetailTagihanScreen extends StatelessWidget {
                                 'Pilih QRIS untuk pembayaran instan interaktif atau bayar tunai di loket klinik.',
                           ),
                         ],
+                        if (tagihan.statusBayar == StatusBayar.lunas ||
+                            tagihan.statusBayar == StatusBayar.bpjs) ...[
+                          const SizedBox(height: 12),
+                          Builder(builder: (context) {
+                            final existingUlasan =
+                                controller.ulasanForReservasi(res.reservasiId);
+                            if (existingUlasan != null) {
+                              return SehatiUlasanCard(
+                                ulasan: existingUlasan,
+                                namaPasien: pasien?.nama ?? 'Anda',
+                                namaDokter: dokter?.nama,
+                                fotoPath: pasien != null
+                                    ? controller.fotoPathForPasien(pasien)
+                                    : null,
+                              );
+                            }
+                            return Container(
+                              decoration: sehatiCardDecoration(
+                                color: const Color(0xFFFFFBF0),
+                                borderColor: const Color(0xFFEBD7A5),
+                              ),
+                              padding: const EdgeInsets.all(15),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.star_rounded,
+                                      size: 30, color: Color(0xFFE59B1B)),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Bagaimana layanan kami?',
+                                            style: SehatiTheme.bodyStrong),
+                                        Text(
+                                          'Beri bintang & ulasan untuk ${dokter?.nama ?? 'dokter'}.',
+                                          style: SehatiTheme.caption
+                                              .copyWith(fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 40),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12),
+                                    ),
+                                    onPressed: () async {
+                                      final draft =
+                                          await showSehatiUlasanDialog(
+                                        context,
+                                        namaDokter: dokter?.nama ?? 'Dokter',
+                                        namaPoli:
+                                            poli?.nama ?? 'Klinik Sehati',
+                                      );
+                                      if (draft == null || !context.mounted) {
+                                        return;
+                                      }
+                                      final save =
+                                          await controller.submitUlasan(
+                                        reservasi: res,
+                                        rating: draft.rating,
+                                        komentar: draft.komentar,
+                                      );
+                                      if (!context.mounted) return;
+                                      showSehatiSnackBar(
+                                        context,
+                                        save.message,
+                                        isError: !save.isOk,
+                                      );
+                                    },
+                                    child: const Text('Ulas'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
                         const SizedBox(height: 16),
                         if (tagihan.statusBayar == StatusBayar.belumDibayar ||
                             tagihan.statusBayar == StatusBayar.ditolak) ...[
@@ -488,6 +568,12 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen>
   }
 
   Future<void> _showSuccessDialog() async {
+    final res = widget.controller.reservasiById(widget.tagihan.reservasiId);
+    final doc = res != null ? widget.controller.dokterForReservasi(res) : null;
+    final poli = res != null ? widget.controller.poliForReservasi(res) : null;
+    final canReview = res != null &&
+        widget.controller.ulasanForReservasi(res.reservasiId) == null;
+
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -496,11 +582,35 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen>
         title: 'Pembayaran Berhasil',
         message:
             'Tagihan ${widget.tagihan.nomorTagihan} sebesar ${SehatiFormat.rupiah(widget.tagihan.total)} telah lunas via QRIS.',
-        primaryLabel: 'Selesai',
-        onPrimary: () {
+        primaryLabel: canReview ? 'Beri Ulasan Sekarang' : 'Selesai',
+        secondaryLabel: canReview ? 'Selesai' : null,
+        onPrimary: () async {
           Navigator.pop(ctx);
-          Navigator.pop(context);
+          if (canReview) {
+            final draft = await showSehatiUlasanDialog(
+              context,
+              namaDokter: doc?.nama ?? 'Dokter',
+              namaPoli: poli?.nama ?? 'Klinik Sehati',
+            );
+            if (draft != null && mounted) {
+              final save = await widget.controller.submitUlasan(
+                reservasi: res,
+                rating: draft.rating,
+                komentar: draft.komentar,
+              );
+              if (mounted) {
+                showSehatiSnackBar(context, save.message, isError: !save.isOk);
+              }
+            }
+          }
+          if (mounted) Navigator.pop(context);
         },
+        onSecondary: canReview
+            ? () {
+                Navigator.pop(ctx);
+                Navigator.pop(context);
+              }
+            : null,
       ),
     );
   }

@@ -9,8 +9,10 @@ import 'package:klinik_sehati/screens/admin/admin_pembayaran_obat.dart';
 import 'package:klinik_sehati/screens/admin/admin_reservasi_antrean.dart';
 import 'package:klinik_sehati/screens/admin/admin_shell.dart';
 import 'package:klinik_sehati/screens/auth/auth_screens.dart';
+import 'package:klinik_sehati/screens/pasien/pasien_home_screen.dart';
 import 'package:klinik_sehati/screens/pasien/pasien_shell.dart';
 import 'package:klinik_sehati/screens/pasien/pembayaran_screen.dart';
+import 'package:klinik_sehati/screens/pasien/profil_pasien_screen.dart';
 import 'package:klinik_sehati/services/sqlite_klinik_repository.dart';
 import 'package:klinik_sehati/state/klinik_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,11 +39,12 @@ void main() {
     await ctrl.init();
 
     expect(ctrl.isSqlite, isTrue);
-    expect(ctrl.tableCounts.length, 12);
+    expect(ctrl.tableCounts.length, 13);
     expect(ctrl.poliList.length, 4);
     expect(ctrl.dokterList.length, 5);
     expect(ctrl.pasienList.length, 4);
     expect(ctrl.obatResepList.length, 4);
+    expect(ctrl.ulasanList.length, 1);
 
     // Pastikan total obat seed sama dengan tagihan t-3 & t-5
     expect(ctrl.totalBiayaObatForReservasi('r-3'), 35000);
@@ -266,6 +269,20 @@ void main() {
     expect(ctrl.tagihanForReservasi(resId2)!.statusBayar, StatusBayar.lunas);
     expect(ctrl.percobaanForTagihan(tagihan2.tagihanId).length, 1);
 
+    // Ulasan pasien pasca pembayaran tersimpan di SQLite v5 & notif masuk ke Admin
+    final res2 = ctrl.reservasiById(resId2)!;
+    final ulRes = await ctrl.submitUlasan(
+      reservasi: res2,
+      rating: 5,
+      komentar: 'Pelayanan cepat dan dokter ramah.',
+    );
+    expect(ulRes.isOk, isTrue);
+    expect(ctrl.ulasanForReservasi(resId2)?.rating, 5);
+    expect(
+      ctrl.allNotifikasi.any((n) => n.targetRole == 'admin' && n.tipe == 'ulasan'),
+      isTrue,
+    );
+
     await repo.close();
   });
 
@@ -345,6 +362,11 @@ void main() {
         controller: ctrl,
         reservasiId: ctrl.tagihanList.first.reservasiId,
       ),
+      TentangKlinikScreen(
+        controller: ctrl,
+        onPilihPoli: (_, {String? dokterId}) {},
+      ),
+      const BantuanKlinikScreen(),
     ]) {
       await tester.pumpWidget(
         MaterialApp(

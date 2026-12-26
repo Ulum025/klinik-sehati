@@ -918,6 +918,11 @@ class AdminNotifikasiScreen extends StatelessWidget {
                   SehatiColors.infoFg,
                   SehatiColors.infoBg,
                 ),
+              'ulasan' => (
+                  Icons.star_rounded,
+                  const Color(0xFF8C5B00),
+                  const Color(0xFFFFF5DC),
+                ),
               _ => (
                   Icons.assignment_outlined,
                   SehatiColors.leafGreen,

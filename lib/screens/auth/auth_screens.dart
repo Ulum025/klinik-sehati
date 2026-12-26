@@ -61,230 +61,390 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: SehatiColors.ivory,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
-            child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: SehatiTheme.maxAuthWidth),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SehatiFadeSlide(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: SehatiWordmark(iconSize: 34, fontSize: 20),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: SehatiTheme.maxAuthWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Logo & wordmark tersemat rapi di bagian PALING ATAS (tidak melayang di tengah)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: SehatiWordmark(iconSize: 34, fontSize: 19),
                       ),
-                    ),
-                    const SizedBox(height: 28),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 160),
-                      child: SizedBox(
-                        width: double.infinity,
-                        key: ValueKey(_role),
-                        child: ColoredBox(
-                          color: SehatiColors.ivory,
-                          child: isAdminMode
-                              ? Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('AKUN ADMIN',
-                                        style: SehatiTheme.eyebrow),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Masuk akun Admin\nKlinik.',
-                                      style: SehatiTheme.pageTitle.copyWith(
-                                        fontSize: 26,
-                                        height: 1.32,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : Text(
-                                  'Selamat datang\nkembali.',
-                                  style: SehatiTheme.pageTitle.copyWith(
-                                    fontSize: 26,
-                                    height: 1.32,
-                                  ),
-                                ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: SehatiColors.softMint,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Toggle peran Pasien | Admin rata kanan sesuai Figma
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        _RolePillButton(
-                          label: 'Pasien',
-                          selected: !isAdminMode,
-                          onTap: () => setState(() {
-                            _role = UserRole.pasien;
-                            _errorText = null;
-                          }),
-                        ),
-                        const SizedBox(width: 12),
-                        _RolePillButton(
-                          label: 'Admin',
-                          selected: isAdminMode,
-                          onTap: () => setState(() {
-                            _role = UserRole.admin;
-                            _errorText = null;
-                          }),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    if (_errorText != null) ...[
-                      InfoBanner(
-                        icon: Icons.error_outline_rounded,
-                        text: _errorText!,
-                        foreground: SehatiColors.errorFg,
-                        background: SehatiColors.errorBg,
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-
-                    SehatiFormField(
-                      label: 'Alamat surel',
-                      child: TextFormField(
-                        controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          hintText: 'Masukkan alamat surel',
-                          prefixIcon: Icon(Icons.email_outlined, size: 22),
-                        ),
-                        validator: (v) {
-                          final t = v?.trim() ?? '';
-                          if (t.isEmpty) return 'Alamat surel wajib diisi';
-                          if (!t.contains('@') || !t.contains('.')) {
-                            return 'Format surel belum valid';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SehatiFormField(
-                      label: 'Kata sandi',
-                      child: TextFormField(
-                        controller: _passCtrl,
-                        obscureText: _obscure,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: InputDecoration(
-                          hintText: 'Masukkan kata sandi',
-                          prefixIcon: const Icon(Icons.lock_outline, size: 22),
-                          suffixIcon: IconButton(
-                            tooltip: _obscure
-                                ? 'Tampilkan sandi'
-                                : 'Sembunyikan sandi',
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              size: 22,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SehatiPulseDot(
+                              color: SehatiColors.leafGreen,
+                              size: 6,
                             ),
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                          ),
-                        ),
-                        validator: (v) {
-                          if (v == null || v.isEmpty) {
-                            return 'Kata sandi wajib diisi';
-                          }
-                          if (v.length < 6) {
-                            return 'Kata sandi minimal 6 karakter';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () {
-                          if (isAdminMode) {
-                            showSehatiSnackBar(
-                              context,
-                              'Silakan hubungi pengelola Klinik Sehati untuk bantuan akses admin.',
-                            );
-                          } else {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ForgotPasswordScreen(
-                                  controller: widget.controller,
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                        child: Text(
-                          isAdminMode
-                              ? 'Bantuan akses admin'
-                              : 'Lupa kata sandi?',
-                          style: SehatiTheme.label.copyWith(
-                            color: SehatiColors.leafGreen,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      height: 54,
-                      child: FilledButton(
-                        onPressed: _submitting ? null : _submit,
-                        child: Text(_submitting ? 'Memproses...' : 'Masuk'),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    if (!isAdminMode)
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 4,
-                        children: [
-                          Text(
-                            'Belum punya akun?',
-                            style: SehatiTheme.body.copyWith(fontSize: 14),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => RegisterPasienScreen(
-                                    controller: widget.controller,
-                                  ),
-                                ),
-                              );
-                            },
-                            child: Text(
-                              'Daftar pasien',
-                              style: SehatiTheme.label.copyWith(
+                            const SizedBox(width: 5),
+                            Text(
+                              'Buka hari ini',
+                              style: SehatiTheme.caption.copyWith(
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: SehatiColors.leafGreen,
                               ),
                             ),
-                          ),
-                        ],
-                      )
-                    else
-                      const InfoBanner(
-                        icon: Icons.admin_panel_settings_outlined,
-                        text:
-                            'Akun admin dikelola oleh pihak Klinik Sehati. Pendaftaran akun baru khusus untuk pasien.',
+                          ],
+                        ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+
+                // Area konten atas mengisi ruang proporsional + kartu form rapi di bawah
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight - 26,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Banner visual klinik modern di atas
+                              SehatiFadeSlide(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Stack(
+                                    children: [
+                                      SizedBox(
+                                        height: 152,
+                                        width: double.infinity,
+                                        child: Image.asset(
+                                          'assets/images/klinik_eksterior_color.jpg',
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                      Positioned.fill(
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: [
+                                                SehatiColors.forestInk
+                                                    .withValues(alpha: 0.08),
+                                                SehatiColors.forestInk
+                                                    .withValues(alpha: 0.72),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        left: 16,
+                                        right: 16,
+                                        bottom: 14,
+                                        child: AnimatedSwitcher(
+                                          duration:
+                                              const Duration(milliseconds: 180),
+                                          child: Column(
+                                            key: ValueKey('hero-$_role'),
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                isAdminMode
+                                                    ? 'PORTAL PENGELOLA'
+                                                    : 'LAYANAN KELUARGA',
+                                                style: SehatiTheme.eyebrow
+                                                    .copyWith(
+                                                  color: SehatiColors.softMint,
+                                                  fontSize: 10.5,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                isAdminMode
+                                                    ? 'Kelola klinik lebih cepat.'
+                                                    : 'Sehat lebih mudah & tenang.',
+                                                style: SehatiTheme.sectionTitle
+                                                    .copyWith(
+                                                  color: SehatiColors.warmWhite,
+                                                  fontSize: 19,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Form login rapi menempel ke bagian bawah layar
+                              Container(
+                                decoration: sehatiCardDecoration(
+                                  color: SehatiColors.warmWhite,
+                                  borderColor: SehatiColors.cardBorder,
+                                  radius: 24,
+                                ),
+                                padding: const EdgeInsets.all(20),
+                                child: Form(
+                                  key: _formKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        isAdminMode
+                                            ? 'Masuk akun Admin'
+                                            : 'Selamat datang kembali',
+                                        style: SehatiTheme.pageTitle
+                                            .copyWith(fontSize: 21),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        isAdminMode
+                                            ? 'Masuk untuk memantau antrean dan layanan.'
+                                            : 'Masuk untuk reservasi, antrean, dan rekam medis.',
+                                        style: SehatiTheme.caption,
+                                      ),
+                                      const SizedBox(height: 14),
+
+                                      // Segmented switcher Pasien | Admin modern
+                                      Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          color: SehatiColors.ivory,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                              color: SehatiColors.cardBorder),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: _RolePillButton(
+                                                label: 'Pasien',
+                                                selected: !isAdminMode,
+                                                onTap: () => setState(() {
+                                                  _role = UserRole.pasien;
+                                                  _errorText = null;
+                                                }),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: _RolePillButton(
+                                                label: 'Admin',
+                                                selected: isAdminMode,
+                                                onTap: () => setState(() {
+                                                  _role = UserRole.admin;
+                                                  _errorText = null;
+                                                }),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+
+                                      if (_errorText != null) ...[
+                                        InfoBanner(
+                                          icon: Icons.error_outline_rounded,
+                                          text: _errorText!,
+                                          foreground: SehatiColors.errorFg,
+                                          background: SehatiColors.errorBg,
+                                        ),
+                                        const SizedBox(height: 12),
+                                      ],
+
+                                      SehatiFormField(
+                                        label: 'Alamat surel',
+                                        child: TextFormField(
+                                          controller: _emailCtrl,
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          textInputAction: TextInputAction.next,
+                                          decoration: const InputDecoration(
+                                            hintText: 'Masukkan alamat surel',
+                                            prefixIcon: Icon(
+                                                Icons.email_outlined,
+                                                size: 20),
+                                          ),
+                                          validator: (v) {
+                                            final t = v?.trim() ?? '';
+                                            if (t.isEmpty) {
+                                              return 'Alamat surel wajib diisi';
+                                            }
+                                            if (!t.contains('@') ||
+                                                !t.contains('.')) {
+                                              return 'Format surel belum valid';
+                                            }
+                                            return null;
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      SehatiFormField(
+                                        label: 'Kata sandi',
+                                        child: TextFormField(
+                                          controller: _passCtrl,
+                                          obscureText: _obscure,
+                                          textInputAction: TextInputAction.done,
+                                          onFieldSubmitted: (_) => _submit(),
+                                          decoration: InputDecoration(
+                                            hintText: 'Masukkan kata sandi',
+                                            prefixIcon: const Icon(
+                                                Icons.lock_outline,
+                                                size: 20),
+                                            suffixIcon: IconButton(
+                                              tooltip: _obscure
+                                                  ? 'Tampilkan sandi'
+                                                  : 'Sembunyikan sandi',
+                                              icon: Icon(
+                                                _obscure
+                                                    ? Icons.visibility_outlined
+                                                    : Icons
+                                                        .visibility_off_outlined,
+                                                size: 20,
+                                              ),
+                                              onPressed: () => setState(
+                                                  () => _obscure = !_obscure),
+                                            ),
+                                          ),
+                                          validator: (v) {
+                                            if (v == null || v.isEmpty) {
+                                              return 'Kata sandi wajib diisi';
+                                            }
+                                            if (v.length < 6) {
+                                              return 'Kata sandi minimal 6 karakter';
+                                            }
+                                            return null;
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          onPressed: () {
+                                            if (isAdminMode) {
+                                              showSehatiSnackBar(
+                                                context,
+                                                'Silakan hubungi pengelola Klinik Sehati untuk bantuan akses admin.',
+                                              );
+                                            } else {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      ForgotPasswordScreen(
+                                                    controller:
+                                                        widget.controller,
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          child: Text(
+                                            isAdminMode
+                                                ? 'Bantuan akses admin'
+                                                : 'Lupa kata sandi?',
+                                            style: SehatiTheme.label.copyWith(
+                                              fontSize: 13,
+                                              color: SehatiColors.leafGreen,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      SizedBox(
+                                        height: 52,
+                                        child: FilledButton(
+                                          onPressed:
+                                              _submitting ? null : _submit,
+                                          child: Text(_submitting
+                                              ? 'Memproses...'
+                                              : 'Masuk'),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      if (!isAdminMode)
+                                        Wrap(
+                                          alignment: WrapAlignment.center,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          spacing: 4,
+                                          children: [
+                                            Text(
+                                              'Belum punya akun?',
+                                              style: SehatiTheme.caption
+                                                  .copyWith(fontSize: 13),
+                                            ),
+                                            TextButton(
+                                              style: TextButton.styleFrom(
+                                                minimumSize: const Size(0, 32),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 6),
+                                              ),
+                                              onPressed: () {
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (_) =>
+                                                        RegisterPasienScreen(
+                                                      controller:
+                                                          widget.controller,
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                              child: Text(
+                                                'Daftar pasien',
+                                                style:
+                                                    SehatiTheme.label.copyWith(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: SehatiColors.leafGreen,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else
+                                        const InfoBanner(
+                                          icon: Icons
+                                              .admin_panel_settings_outlined,
+                                          text:
+                                              'Akun admin dikelola oleh pihak Klinik Sehati.',
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -307,24 +467,24 @@ class _RolePillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? SehatiColors.leafGreen : SehatiColors.warmWhite,
-      borderRadius: BorderRadius.circular(12),
+      color: selected ? SehatiColors.leafGreen : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          width: 102,
-          height: 48,
+          height: 42,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? SehatiColors.leafGreen : SehatiColors.warmWhite,
-            borderRadius: BorderRadius.circular(12),
+            color: selected ? SehatiColors.leafGreen : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
             label,
             style: SehatiTheme.button.copyWith(
-              color: selected ? SehatiColors.warmWhite : SehatiColors.leafGreen,
+              fontSize: 13.5,
+              color: selected ? SehatiColors.warmWhite : SehatiColors.slateGreen,
             ),
           ),
         ),

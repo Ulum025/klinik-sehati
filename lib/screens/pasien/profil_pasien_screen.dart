@@ -97,10 +97,43 @@ class ProfilPasienScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    const Divider(height: 20),
+                    Row(
+                      children: [
+                        Text('DATA REKAM MEDIS', style: SehatiTheme.eyebrow),
+                        const Spacer(),
+                        if (profile != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: SehatiColors.softMint,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              profile.nomorRm,
+                              style: SehatiTheme.caption.copyWith(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: SehatiColors.leafGreen,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (profile?.nik.isNotEmpty == true)
+                      KeyValueRow(label: 'NIK', value: profile!.nik),
                     if (profile?.tanggalLahir != null)
                       KeyValueRow(
                         label: 'Tanggal lahir',
-                        value: SehatiFormat.dateLong(profile!.tanggalLahir!),
+                        value:
+                            '${SehatiFormat.dateLong(profile!.tanggalLahir!)} (${SehatiFormat.ageYears(profile.tanggalLahir)} thn)',
+                      ),
+                    if (profile != null)
+                      KeyValueRow(
+                        label: 'Jenis kelamin',
+                        value: profile.jenisKelamin,
                       ),
                     KeyValueRow(
                       label: 'Nomor ponsel',
@@ -112,11 +145,12 @@ class ProfilPasienScreen extends StatelessWidget {
                       label: 'Alamat surel',
                       value: user?.email ?? '-',
                     ),
-                    if (profile?.alamat.isNotEmpty == true)
-                      KeyValueRow(
-                        label: 'Alamat',
-                        value: profile!.alamat,
-                      ),
+                    KeyValueRow(
+                      label: 'Alamat domisili',
+                      value: (profile?.alamat.isNotEmpty == true)
+                          ? profile!.alamat
+                          : '-',
+                    ),
                   ],
                 ),
               ),
@@ -703,22 +737,50 @@ class BantuanKlinikScreen extends StatelessWidget {
                     Text('Tim kami siap mendampingi Anda.',
                         style: SehatiTheme.caption),
                     const SizedBox(height: 16),
+                    const SehatiClinicMapCard(),
+                    const SizedBox(height: 14),
                     Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          children: const [
-                            KeyValueRow(
-                                label: 'Telepon klinik',
-                                value: AppConfig.clinicPhone),
-                            KeyValueRow(
-                                label: 'Kunjungi klinik',
-                                value: AppConfig.clinicAddress),
-                            KeyValueRow(
-                                label: 'Jam operasional',
-                                value: AppConfig.clinicHours),
-                          ],
-                        ),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: SehatiColors.softMint,
+                              child: Icon(Icons.call_outlined,
+                                  color: SehatiColors.leafGreen),
+                            ),
+                            title: const Text('Telepon klinik',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: const Text(AppConfig.clinicPhone),
+                            trailing: const Icon(Icons.open_in_new_rounded,
+                                size: 18, color: SehatiColors.leafGreen),
+                            onTap: () => launchClinicPhone(context),
+                          ),
+                          const Divider(),
+                          ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: SehatiColors.softMint,
+                              child: Icon(Icons.mail_outline_rounded,
+                                  color: SehatiColors.leafGreen),
+                            ),
+                            title: const Text('Surel klinik',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: const Text(AppConfig.clinicEmail),
+                            trailing: const Icon(Icons.open_in_new_rounded,
+                                size: 18, color: SehatiColors.leafGreen),
+                            onTap: () => launchClinicEmail(context),
+                          ),
+                          const Divider(),
+                          const ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: SehatiColors.softMint,
+                              child: Icon(Icons.access_time_rounded,
+                                  color: SehatiColors.leafGreen),
+                            ),
+                            title: Text('Jam operasional',
+                                style: TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text(AppConfig.clinicHours),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),

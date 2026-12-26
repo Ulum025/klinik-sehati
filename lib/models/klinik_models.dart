@@ -1,6 +1,6 @@
-// Model data immutable Klinik Sehati (12 entitas SQLite):
+// Model data immutable Klinik Sehati (13 entitas SQLite):
 // users, pasien, poli, dokter, jadwal_praktik, reservasi, tagihan,
-// percobaan_pembayaran, pengingat_lokal, riwayat_status, notifikasi, obat_resep.
+// percobaan_pembayaran, pengingat_lokal, riwayat_status, notifikasi, obat_resep, ulasan.
 
 enum UserRole { admin, pasien }
 
@@ -916,6 +916,47 @@ class ObatResep {
       );
 }
 
+class Ulasan {
+  const Ulasan({
+    required this.ulasanId,
+    required this.reservasiId,
+    required this.pasienId,
+    required this.dokterId,
+    required this.rating,
+    this.komentar = '',
+    required this.createdAt,
+  });
+
+  final String ulasanId;
+  final String reservasiId;
+  final String pasienId;
+  final String dokterId;
+  final int rating; // 1..5
+  final String komentar;
+  final DateTime createdAt;
+
+  Map<String, dynamic> toJson() => {
+        'ulasan_id': ulasanId,
+        'reservasi_id': reservasiId,
+        'pasien_id': pasienId,
+        'dokter_id': dokterId,
+        'rating': rating,
+        'komentar': komentar,
+        'created_at': createdAt.toIso8601String(),
+      };
+
+  factory Ulasan.fromJson(Map<String, dynamic> j) => Ulasan(
+        ulasanId: j['ulasan_id'] as String,
+        reservasiId: j['reservasi_id'] as String,
+        pasienId: j['pasien_id'] as String,
+        dokterId: j['dokter_id'] as String,
+        rating: ((j['rating'] as num?)?.toInt() ?? 5).clamp(1, 5),
+        komentar: (j['komentar'] as String?) ?? '',
+        createdAt: DateTime.tryParse((j['created_at'] as String?) ?? '') ??
+            DateTime.now(),
+      );
+}
+
 class ClinicDatabaseState {
   const ClinicDatabaseState({
     required this.users,
@@ -930,6 +971,7 @@ class ClinicDatabaseState {
     required this.riwayat,
     this.notifikasi = const [],
     this.obatResep = const [],
+    this.ulasan = const [],
   });
 
   final List<AppUser> users;
@@ -944,6 +986,7 @@ class ClinicDatabaseState {
   final List<RiwayatStatus> riwayat;
   final List<AppNotifikasi> notifikasi;
   final List<ObatResep> obatResep;
+  final List<Ulasan> ulasan;
 
   Map<String, dynamic> toJson() => {
         'users': users.map((e) => e.toJson()).toList(),
@@ -958,6 +1001,7 @@ class ClinicDatabaseState {
         'riwayat': riwayat.map((e) => e.toJson()).toList(),
         'notifikasi': notifikasi.map((e) => e.toJson()).toList(),
         'obat_resep': obatResep.map((e) => e.toJson()).toList(),
+        'ulasan': ulasan.map((e) => e.toJson()).toList(),
       };
 
   factory ClinicDatabaseState.fromJson(Map<String, dynamic> j) =>
@@ -997,6 +1041,9 @@ class ClinicDatabaseState {
             .toList(),
         obatResep: ((j['obat_resep'] as List?) ?? const [])
             .map((e) => ObatResep.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        ulasan: ((j['ulasan'] as List?) ?? const [])
+            .map((e) => Ulasan.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
 }

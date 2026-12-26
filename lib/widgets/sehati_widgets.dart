@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../models/klinik_models.dart';
 import '../services/formatters.dart';
@@ -1963,4 +1965,548 @@ void showSehatiSnackBar(BuildContext context, String message,
         action: action,
       ),
     );
+}
+
+// ---------------------------------------------------------------------------
+// MAPS, KONTAK LANGSUNG, & ULASAN PASIEN (REAL-APP POLISH)
+// ---------------------------------------------------------------------------
+Future<void> _launchUri(
+  BuildContext context,
+  Uri uri, {
+  required String fallback,
+}) async {
+  try {
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && context.mounted) {
+      showSehatiSnackBar(context, fallback, isError: true);
+    }
+  } catch (_) {
+    if (context.mounted) {
+      showSehatiSnackBar(context, fallback, isError: true);
+    }
+  }
+}
+
+Future<void> launchClinicMaps(BuildContext context) => _launchUri(
+      context,
+      Uri.parse(AppConfig.clinicMapsUrl),
+      fallback: 'Buka alamat di Google Maps: ${AppConfig.clinicAddress}',
+    );
+
+Future<void> launchClinicPhone(BuildContext context) => _launchUri(
+      context,
+      Uri(scheme: 'tel', path: AppConfig.clinicPhoneDial),
+      fallback: 'Telepon klinik: ${AppConfig.clinicPhone}',
+    );
+
+Future<void> launchClinicEmail(BuildContext context) => _launchUri(
+      context,
+      Uri(scheme: 'mailto', path: AppConfig.clinicEmail),
+      fallback: 'Surel klinik: ${AppConfig.clinicEmail}',
+    );
+
+/// Kartu peta vektor interaktif bergaya aplikasi navigasi modern (tajam di segala DPI).
+/// Mengetuk peta atau tombol langsung mengarahkan ke Google Maps.
+class SehatiClinicMapCard extends StatelessWidget {
+  const SehatiClinicMapCard({
+    super.key,
+    this.address = AppConfig.clinicAddress,
+    this.height = 172,
+  });
+
+  final String address;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: sehatiCardDecoration(radius: 20),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            onTap: () => launchClinicMaps(context),
+            child: SizedBox(
+              height: height,
+              width: double.infinity,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(painter: _ClinicMapPainter()),
+                  ),
+                  // Pin lokasi klinik berdenyut tepat di tengah peta
+                  Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: SehatiColors.forestInk,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x30142B27),
+                                blurRadius: 8,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SehatiLogoMark(size: 16),
+                              const SizedBox(width: 5),
+                              Text(
+                                'Klinik Sehati',
+                                style: SehatiTheme.caption.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            SehatiPulseDot(
+                              color: SehatiColors.leafGreen,
+                              size: 14,
+                            ),
+                            Icon(
+                              Icons.location_on_rounded,
+                              size: 38,
+                              color: SehatiColors.leafGreen,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Label petunjuk tap kanan-atas
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: SehatiColors.warmWhite.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: SehatiColors.cardShadow,
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.open_in_new_rounded,
+                            size: 13,
+                            color: SehatiColors.leafGreen,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Google Maps',
+                            style: SehatiTheme.caption.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: SehatiColors.leafGreen,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: SehatiColors.softMint,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.directions_rounded,
+                    color: SehatiColors.leafGreen,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Lokasi klinik',
+                        style: SehatiTheme.caption.copyWith(fontSize: 11.5),
+                      ),
+                      Text(
+                        address,
+                        style: SehatiTheme.bodyStrong.copyWith(fontSize: 13.5),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: () => launchClinicMaps(context),
+                  child: const Text('Arahkan'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClinicMapPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bg = Paint()..color = const Color(0xFFF1EFE7);
+    canvas.drawRect(Offset.zero & size, bg);
+
+    // Blok taman hijau lembut
+    final parkPaint = Paint()..color = const Color(0xFFCDE9DC);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(size.width * 0.05, size.height * 0.1, size.width * 0.28,
+            size.height * 0.36),
+        const Radius.circular(14),
+      ),
+      parkPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(size.width * 0.68, size.height * 0.56, size.width * 0.26,
+            size.height * 0.34),
+        const Radius.circular(14),
+      ),
+      parkPaint,
+    );
+
+    // Sungai kecil biru lembut
+    final riverPath = Path()
+      ..moveTo(size.width * 0.85, 0)
+      ..quadraticBezierTo(
+          size.width * 0.72, size.height * 0.35, size.width, size.height * 0.5);
+    canvas.drawPath(
+      riverPath,
+      Paint()
+        ..color = const Color(0xFFCCE3F2)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Bangunan lingkungan
+    final blockPaint = Paint()..color = const Color(0xFFE6E2D5);
+    for (final rect in [
+      Rect.fromLTWH(size.width * 0.12, size.height * 0.6, 48, 28),
+      Rect.fromLTWH(size.width * 0.28, size.height * 0.68, 36, 26),
+      Rect.fromLTWH(size.width * 0.55, size.height * 0.12, 42, 24),
+      Rect.fromLTWH(size.width * 0.4, size.height * 0.14, 32, 22),
+      Rect.fromLTWH(size.width * 0.72, size.height * 0.28, 34, 20),
+    ]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(5)),
+        blockPaint,
+      );
+    }
+
+    // Jalan raya putih dengan tepian abu lembut
+    final roadBorder = Paint()
+      ..color = const Color(0xFFD5D2C7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 17
+      ..strokeCap = StrokeCap.round;
+    final roadFill = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 13
+      ..strokeCap = StrokeCap.round;
+    final mainPath = Path()
+      ..moveTo(0, size.height * 0.55)
+      ..lineTo(size.width, size.height * 0.45);
+    final crossPath = Path()
+      ..moveTo(size.width * 0.48, 0)
+      ..lineTo(size.width * 0.52, size.height);
+    final sideRoad = Path()
+      ..moveTo(size.width * 0.16, 0)
+      ..lineTo(size.width * 0.22, size.height);
+    for (final p in [mainPath, crossPath, sideRoad]) {
+      canvas.drawPath(p, roadBorder);
+      canvas.drawPath(p, roadFill);
+    }
+
+    // Sorot jalan utama tipis warna teal
+    final accentRoute = Paint()
+      ..color = const Color(0xFF156158).withValues(alpha: 0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(0, size.height * 0.55),
+      Offset(size.width * 0.5, size.height * 0.5),
+      accentRoute,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Tampilan bintang rating seragam (1–5) warna hangat profesional.
+class SehatiStarRow extends StatelessWidget {
+  const SehatiStarRow({
+    super.key,
+    required this.rating,
+    this.size = 16,
+  });
+
+  final double rating;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (i) {
+        final full = i + 1 <= rating.round();
+        return Icon(
+          full ? Icons.star_rounded : Icons.star_outline_rounded,
+          size: size,
+          color: full ? const Color(0xFFE59B1B) : SehatiColors.sageBorder,
+        );
+      }),
+    );
+  }
+}
+
+/// Chip ringkas rating dokter (`★ 5.0 (1)`).
+class SehatiRatingChip extends StatelessWidget {
+  const SehatiRatingChip({
+    super.key,
+    required this.rating,
+    required this.count,
+  });
+
+  final double rating;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count == 0) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF5DC),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.star_rounded, size: 13, color: Color(0xFFE59B1B)),
+          const SizedBox(width: 3),
+          Text(
+            '${rating.toStringAsFixed(1)} ($count)',
+            style: SehatiTheme.caption.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF8C5B00),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu ulasan pasien rapi.
+class SehatiUlasanCard extends StatelessWidget {
+  const SehatiUlasanCard({
+    super.key,
+    required this.ulasan,
+    required this.namaPasien,
+    this.namaDokter,
+    this.fotoPath,
+  });
+
+  final Ulasan ulasan;
+  final String namaPasien;
+  final String? namaDokter;
+  final String? fotoPath;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: sehatiCardDecoration(),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SehatiUserAvatar(
+                nama: namaPasien,
+                fotoPath: fotoPath,
+                size: 38,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      namaPasien,
+                      style: SehatiTheme.bodyStrong.copyWith(fontSize: 13.5),
+                    ),
+                    Text(
+                      namaDokter != null
+                          ? '$namaDokter · ${SehatiFormat.dateShort(ulasan.createdAt)}'
+                          : SehatiFormat.dateShort(ulasan.createdAt),
+                      style: SehatiTheme.caption.copyWith(fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              SehatiStarRow(rating: ulasan.rating.toDouble(), size: 15),
+            ],
+          ),
+          if (ulasan.komentar.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              ulasan.komentar,
+              style: SehatiTheme.body.copyWith(
+                fontSize: 13.5,
+                color: SehatiColors.forestInk,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Dialog pemberian ulasan & bintang setelah pasien menyelesaikan pembayaran.
+Future<({int rating, String komentar})?> showSehatiUlasanDialog(
+  BuildContext context, {
+  required String namaDokter,
+  required String namaPoli,
+}) async {
+  int rating = 5;
+  final commentCtrl = TextEditingController();
+  final result = await showDialog<({int rating, String komentar})>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        title: Row(
+          children: [
+            Expanded(
+              child: Text('Beri ulasan', style: SehatiTheme.sectionTitle),
+            ),
+            SehatiCloseButton(onPressed: () => Navigator.pop(ctx)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Bagaimana pengalaman pemeriksaan Anda di $namaPoli bersama $namaDokter?',
+                style: SehatiTheme.caption.copyWith(fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (i) {
+                  final star = i + 1;
+                  final active = star <= rating;
+                  return IconButton(
+                    iconSize: 34,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setLocal(() => rating = star),
+                    icon: Icon(
+                      active ? Icons.star_rounded : Icons.star_outline_rounded,
+                      color: active
+                          ? const Color(0xFFE59B1B)
+                          : SehatiColors.sageBorder,
+                    ),
+                  );
+                }),
+              ),
+              Text(
+                switch (rating) {
+                  5 => 'Sangat puas',
+                  4 => 'Puas',
+                  3 => 'Cukup baik',
+                  2 => 'Kurang puas',
+                  _ => 'Perlu ditingkatkan',
+                },
+                textAlign: TextAlign.center,
+                style: SehatiTheme.label.copyWith(
+                  color: const Color(0xFF8C5B00),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SehatiFormField(
+                label: 'Ceritakan pengalaman Anda',
+                helperText: 'Opsional — membantu kami meningkatkan layanan.',
+                child: TextField(
+                  controller: commentCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: 'Dokter ramah, antrean cepat dan nyaman...',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Nanti saja'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(
+              ctx,
+              (rating: rating, komentar: commentCtrl.text.trim()),
+            ),
+            child: const Text('Kirim ulasan'),
+          ),
+        ],
+      ),
+    ),
+  );
+  commentCtrl.dispose();
+  return result;
 }

@@ -93,60 +93,96 @@ class PasienHomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Hero card mint #DDF1E9 persis Figma (node 2111:6881)
+              // Hero card gradient emerald modern dengan visual klinik
               SehatiFadeSlide(
                 delayMs: 40,
                 child: Container(
-                  decoration: sehatiCardDecoration(
-                    color: SehatiColors.softMint,
-                    borderColor:
-                        SehatiColors.leafGreen.withValues(alpha: 0.2),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF156158), Color(0xFF1E7B70)],
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x24156158),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+                    borderRadius: BorderRadius.circular(22),
                     child: Stack(
                       children: [
-                        // Simbol logo Sehati asli di kanan kartu hero
-                        const Positioned(
-                          right: -10,
-                          top: 16,
-                          child: SehatiLogoMark(size: 98),
+                        Positioned(
+                          right: -18,
+                          top: -12,
+                          child: Container(
+                            width: 132,
+                            height: 132,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.08),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 14,
+                          top: 22,
+                          child: Opacity(
+                            opacity: 0.92,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.asset(
+                                'assets/images/klinik_eksterior_color.jpg',
+                                width: 88,
+                                height: 88,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(18),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.only(right: 82),
+                                padding: const EdgeInsets.only(right: 100),
                                 child: Text(
                                   'Lebih mudah\nuntuk berobat.',
                                   style: SehatiTheme.sectionTitle.copyWith(
                                     fontSize: 20,
-                                    height: 1.35,
-                                    color: SehatiColors.forestInk,
+                                    height: 1.25,
+                                    color: SehatiColors.warmWhite,
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               Padding(
-                                padding: const EdgeInsets.only(right: 76),
+                                padding: const EdgeInsets.only(right: 98),
                                 child: Text(
-                                  'Poli umum, anak, gigi, dan kandungan.\nPilih waktu terbaik Anda.',
+                                  'Poli umum, anak, gigi, & kandungan. Pilih jadwal terbaik Anda.',
                                   style: SehatiTheme.body.copyWith(
                                     fontSize: 12.5,
-                                    height: 1.48,
-                                    color: SehatiColors.forestInk,
+                                    height: 1.45,
+                                    color: SehatiColors.softMint,
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 16),
                               SizedBox(
                                 height: 46,
                                 width: double.infinity,
                                 child: FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: SehatiColors.warmWhite,
+                                    foregroundColor: SehatiColors.leafGreen,
+                                  ),
                                   onPressed: () => onStartReservasi(),
-                                  child: const Text('Buat reservasi'),
+                                  child: const Text('Buat reservasi sekarang'),
                                 ),
                               ),
                             ],
@@ -592,32 +628,56 @@ class TentangKlinikScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    // Kartu Kunjungi kami (persis Figma)
+                    // Peta interaktif Klinik Sehati (ketuk langsung menuju Google Maps)
+                    const SehatiClinicMapCard(),
+                    const SizedBox(height: 16),
+
+                    // Kartu Kunjungi kami dengan tautan langsung telepon & surel
                     Container(
                       padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: SehatiColors.warmWhite,
-                        borderRadius:
-                            BorderRadius.circular(SehatiTheme.radiusCard),
-                      ),
+                      decoration: sehatiCardDecoration(),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Kunjungi kami', style: SehatiTheme.pageTitle),
+                          Text('Kunjungi kami', style: SehatiTheme.sectionTitle),
                           const SizedBox(height: 10),
                           Text(
-                            '${AppConfig.clinicAddress}\n${AppConfig.clinicHours}\n${AppConfig.clinicPhone}\nhalo@klinikku.id',
+                            '${AppConfig.clinicAddress}\n${AppConfig.clinicHours}\n${AppConfig.clinicPhone}\n${AppConfig.clinicEmail}',
                             style: SehatiTheme.body.copyWith(height: 1.6),
                           ),
-                          const SizedBox(height: 18),
-                          FilledButton(
-                            onPressed: () {
-                              showSehatiSnackBar(
-                                context,
-                                'Hubungi klinik di ${AppConfig.clinicPhone} · Darurat ${AppConfig.emergencyNumber}',
-                              );
-                            },
-                            child: const Text('Hubungi klinik'),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(44)),
+                                  onPressed: () => launchClinicMaps(context),
+                                  icon: const Icon(Icons.map_outlined, size: 18),
+                                  label: const Text('Buka Maps'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(44)),
+                                  onPressed: () => launchClinicPhone(context),
+                                  icon: const Icon(Icons.call_outlined,
+                                      size: 18, color: SehatiColors.leafGreen),
+                                  label: const Text('Telepon'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: () => launchClinicEmail(context),
+                              icon: const Icon(Icons.mail_outline_rounded,
+                                  size: 16),
+                              label: const Text(AppConfig.clinicEmail),
+                            ),
                           ),
                         ],
                       ),
@@ -775,6 +835,38 @@ class TentangKlinikScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // Ulasan pasien terverifikasi dari SQLite v5
+                    if (controller.ulasanList.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text('Ulasan pasien',
+                                style: SehatiTheme.sectionTitle),
+                          ),
+                          SehatiRatingChip(
+                            rating: controller.avgRatingKlinik,
+                            count: controller.ulasanList.length,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ...controller.ulasanList.take(5).map((u) {
+                        final pasien = controller.pasienById(u.pasienId);
+                        final doc = controller.dokterById(u.dokterId);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: SehatiUlasanCard(
+                            ulasan: u,
+                            namaPasien: pasien?.nama ?? 'Pasien',
+                            namaDokter: doc?.nama,
+                            fotoPath: pasien != null
+                                ? controller.fotoPathForPasien(pasien)
+                                : null,
+                          ),
+                        );
+                      }),
+                    ],
                   ],
                 ),
               ),

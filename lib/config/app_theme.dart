@@ -4,19 +4,19 @@ import 'package:google_fonts/google_fonts.dart';
 /// Palet warna & tipografi aksesibel resmi Klinik Sehati dari Figma
 /// (node 2111:6454 & 2424:1494 · Identitas Klinik Sehati & design system).
 class SehatiColors {
-  // Palet dasar persis Figma
-  static const Color ivory = Color(0xFFFFF8E8); // Latar utama hangat
-  static const Color warmWhite = Color(0xFFFFFEFA); // Kartu, input, dialog
-  static const Color leafGreen = Color(0xFF17645B); // Tombol utama & navigasi
-  static const Color leafGreenDark = Color(0xFF0E4942); // Pressed state
-  static const Color softMint = Color(0xFFDDF1E9); // Pilihan aktif & hero card
-  static const Color sage = Color(0xFFA8D8CC); // Aksen logo & ilustrasi
-  static const Color forestInk = Color(0xFF18332F); // Judul & isi utama
-  static const Color slateGreen = Color(0xFF48665E); // Teks pendukung
-  static const Color sageBorder = Color(0xFFB5C7BF); // Garis kontrol lembut
-  static const Color cardBorder = Color(0xFFDCE7E2); // Garis kartu halus modern
-  static const Color cardShadow = Color(0x1417645B); // Bayangan lembut hijau teal
-  static const Color softDivider = Color(0xFFE7E2D6); // Garis pemisah halus
+  // Palet dasar nyaman di mata & modern (identitas Klinik Sehati)
+  static const Color ivory = Color(0xFFF6F5EE); // Latar hangat lembut (tidak silau)
+  static const Color warmWhite = Color(0xFFFFFFFF); // Kartu bersih & input tajam
+  static const Color leafGreen = Color(0xFF156158); // Hijau teal utama
+  static const Color leafGreenDark = Color(0xFF0D453E); // Pressed state
+  static const Color softMint = Color(0xFFE0F2EA); // Pilihan aktif & aksen lembut
+  static const Color sage = Color(0xFFA2D5C8); // Aksen logo & ilustrasi
+  static const Color forestInk = Color(0xFF142B27); // Teks utama kontras nyaman
+  static const Color slateGreen = Color(0xFF526A63); // Teks pendukung lembut
+  static const Color sageBorder = Color(0xFFC2D2CB); // Garis kontrol lembut
+  static const Color cardBorder = Color(0xFFE1E9E5); // Garis kartu halus modern
+  static const Color cardShadow = Color(0x12156158); // Bayangan lembut berlapis
+  static const Color softDivider = Color(0xFFE8ECE9); // Garis pemisah bersih
 
   // Status semantik (selalu dipasangkan dengan ikon + teks)
   static const Color infoFg = Color(0xFF245C85);
@@ -42,14 +42,14 @@ class SehatiTheme {
   static const double maxContentWidth = 520;
   static const double maxAuthWidth = 420;
 
-  static TextStyle _poppins({
+  static TextStyle _font({
     required double fontSize,
     required FontWeight fontWeight,
     required double height,
     Color color = SehatiColors.forestInk,
-    double letterSpacing = 0,
+    double letterSpacing = -0.15,
   }) {
-    return GoogleFonts.poppins(
+    return GoogleFonts.plusJakartaSans(
       fontSize: fontSize,
       fontWeight: fontWeight,
       height: height / fontSize,
@@ -58,62 +58,67 @@ class SehatiTheme {
     );
   }
 
-  // Skala tipografi Figma (24 / 18 / 16 / 14 px)
-  static TextStyle get pageTitle => _poppins(
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
-        height: 34,
+  // Skala tipografi profesional modern (Plus Jakarta Sans)
+  static TextStyle get pageTitle => _font(
+        fontSize: 23,
+        fontWeight: FontWeight.w700,
+        height: 31,
+        letterSpacing: -0.4,
       );
 
-  static TextStyle get sectionTitle => _poppins(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        height: 26,
+  static TextStyle get sectionTitle => _font(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        height: 24,
+        letterSpacing: -0.25,
       );
 
-  static TextStyle get body => _poppins(
-        fontSize: 15,
+  static TextStyle get body => _font(
+        fontSize: 14.5,
         fontWeight: FontWeight.w400,
-        height: 23,
+        height: 22,
+        letterSpacing: -0.05,
       );
 
-  static TextStyle get bodyStrong => _poppins(
-        fontSize: 15,
+  static TextStyle get bodyStrong => _font(
+        fontSize: 14.5,
         fontWeight: FontWeight.w600,
-        height: 23,
+        height: 21,
+        letterSpacing: -0.1,
       );
 
-  static TextStyle get label => _poppins(
-        fontSize: 14,
+  static TextStyle get label => _font(
+        fontSize: 13.5,
         fontWeight: FontWeight.w500,
-        height: 22,
-      );
-
-  static TextStyle get button => _poppins(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        height: 22,
-      );
-
-  static TextStyle get caption => _poppins(
-        fontSize: 13,
-        fontWeight: FontWeight.w400,
         height: 20,
-        color: SehatiColors.slateGreen,
       );
 
-  static TextStyle get eyebrow => _poppins(
-        fontSize: 12,
+  static TextStyle get button => _font(
+        fontSize: 14.5,
         fontWeight: FontWeight.w600,
-        height: 18,
+        height: 21,
+      );
+
+  static TextStyle get caption => _font(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w400,
+        height: 19,
+        color: SehatiColors.slateGreen,
+        letterSpacing: 0,
+      );
+
+  static TextStyle get eyebrow => _font(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
+        height: 16,
         color: SehatiColors.leafGreen,
-        letterSpacing: 0.4,
+        letterSpacing: 0.6,
       );
 
   static ThemeData build() {
-    final poppinsFamily = GoogleFonts.poppins().fontFamily;
+    final fontFamily = GoogleFonts.plusJakartaSans().fontFamily;
     final baseText = Typography.material2021().black.apply(
-      fontFamily: poppinsFamily,
+      fontFamily: fontFamily,
       bodyColor: SehatiColors.forestInk,
       displayColor: SehatiColors.forestInk,
     );

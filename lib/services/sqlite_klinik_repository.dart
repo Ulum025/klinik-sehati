@@ -20,7 +20,7 @@ class SqliteKlinikRepository implements KlinikRepository {
   });
 
   static const String _dbName = 'klinik_sehati.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 5;
   static const String _sessionKey = 'klinik_sehati_session_user_id_v1';
   static const String _onboardingKey = 'klinik_sehati_onboarding_done_v1';
 
@@ -107,6 +107,22 @@ class SqliteKlinikRepository implements KlinikRepository {
                 subtotal INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE
+              )
+            ''');
+          }
+          if (oldVersion < 5) {
+            await db.execute('''
+              CREATE TABLE IF NOT EXISTS ulasan (
+                ulasan_id TEXT PRIMARY KEY,
+                reservasi_id TEXT NOT NULL UNIQUE,
+                pasien_id TEXT NOT NULL,
+                dokter_id TEXT NOT NULL,
+                rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+                komentar TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE,
+                FOREIGN KEY (pasien_id) REFERENCES pasien (pasien_id) ON DELETE CASCADE,
+                FOREIGN KEY (dokter_id) REFERENCES dokter (dokter_id) ON DELETE CASCADE
               )
             ''');
           }
@@ -292,6 +308,21 @@ class SqliteKlinikRepository implements KlinikRepository {
         FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE
       )
     ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ulasan (
+        ulasan_id TEXT PRIMARY KEY,
+        reservasi_id TEXT NOT NULL UNIQUE,
+        pasien_id TEXT NOT NULL,
+        dokter_id TEXT NOT NULL,
+        rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        komentar TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE,
+        FOREIGN KEY (pasien_id) REFERENCES pasien (pasien_id) ON DELETE CASCADE,
+        FOREIGN KEY (dokter_id) REFERENCES dokter (dokter_id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   Map<String, Object?> _boolToInt(Map<String, dynamic> map, List<String> keys) {
@@ -363,6 +394,10 @@ class SqliteKlinikRepository implements KlinikRepository {
       await db.insert('obat_resep', o.toJson(),
           conflictAlgorithm: ConflictAlgorithm.replace);
     }
+    for (final u in s.ulasan) {
+      await db.insert('ulasan', u.toJson(),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
   }
 
   @override
@@ -386,6 +421,8 @@ class SqliteKlinikRepository implements KlinikRepository {
         await db.query('notifikasi', orderBy: 'created_at DESC');
     final obatRows =
         await db.query('obat_resep', orderBy: 'created_at ASC');
+    final ulasanRows =
+        await db.query('ulasan', orderBy: 'created_at DESC');
 
     final state = ClinicDatabaseState(
       users: usersRows
@@ -424,17 +461,21 @@ class SqliteKlinikRepository implements KlinikRepository {
       obatResep: obatRows
           .map((e) => ObatResep.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+      ulasan: ulasanRows
+          .map((e) => Ulasan.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
     );
     return state;
   }
 
-  /// Sinkronisasi penuh seluruh 12 tabel di dalam satu transaksi SQLite atomik,
+  /// Sinkronisasi penuh seluruh 13 tabel di dalam satu transaksi SQLite atomik,
   /// lalu memancarkan update realtime ke stream.
   @override
   Future<void> saveAll(ClinicDatabaseState state) async {
     final db = await _openDb();
     await db.transaction((txn) async {
       // Hapus anak -> induk sementara foreign_keys tetap terjaga.
+      await txn.delete('ulasan');
       await txn.delete('obat_resep');
       await txn.delete('notifikasi');
       await txn.delete('riwayat_status');
@@ -470,6 +511,7 @@ class SqliteKlinikRepository implements KlinikRepository {
       'riwayat_status',
       'notifikasi',
       'obat_resep',
+      'ulasan',
     ];
     final result = <String, int>{};
     for (final t in tables) {

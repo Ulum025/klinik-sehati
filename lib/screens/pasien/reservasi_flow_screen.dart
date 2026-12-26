@@ -779,10 +779,24 @@ class _ReservasiFlowScreenState extends State<ReservasiFlowScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(d.nama, style: SehatiTheme.bodyStrong),
-                              Text(
-                                '${d.spesialisasi} · ${d.pengalamanTahun} thn',
-                                style: SehatiTheme.caption
-                                    .copyWith(fontSize: 12.5),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    '${d.spesialisasi} · ${d.pengalamanTahun} thn',
+                                    style: SehatiTheme.caption
+                                        .copyWith(fontSize: 12.5),
+                                  ),
+                                  SehatiRatingChip(
+                                    rating: widget.controller
+                                        .avgRatingForDokter(d.dokterId),
+                                    count: widget.controller
+                                        .ulasanForDokter(d.dokterId)
+                                        .length,
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 6),
                               Text(

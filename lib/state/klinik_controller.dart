@@ -60,6 +60,7 @@ class KlinikController extends ChangeNotifier {
   List<RiwayatStatus> _riwayat = [];
   List<AppNotifikasi> _notifikasi = [];
   List<ObatResep> _obatResep = [];
+  List<Ulasan> _ulasan = [];
   String _lastSignature = '';
 
   final StreamController<DateTime> _changesCtrl =
@@ -94,6 +95,7 @@ class KlinikController extends ChangeNotifier {
   List<RiwayatStatus> get riwayatList => List.unmodifiable(_riwayat);
   List<AppNotifikasi> get allNotifikasi => List.unmodifiable(_notifikasi);
   List<ObatResep> get obatResepList => List.unmodifiable(_obatResep);
+  List<Ulasan> get ulasanList => List.unmodifiable(_ulasan);
 
   List<AppNotifikasi> get myNotifikasi {
     final user = _currentUser;
@@ -187,7 +189,9 @@ class KlinikController extends ChangeNotifier {
       ..write('#')
       ..write(db.notifikasi.map((n) => '${n.notifId}:${n.isRead}').join('|'))
       ..write('#')
-      ..write(db.obatResep.map((o) => '${o.obatId}:${o.namaObat}:${o.jumlah}:${o.hargaSatuan}:${o.dosis}:${o.aturanPakai}').join('|'));
+      ..write(db.obatResep.map((o) => '${o.obatId}:${o.namaObat}:${o.jumlah}:${o.hargaSatuan}:${o.dosis}:${o.aturanPakai}').join('|'))
+      ..write('#')
+      ..write(db.ulasan.map((u) => '${u.ulasanId}:${u.rating}:${u.komentar.hashCode}').join('|'));
     return buf.toString();
   }
 
@@ -228,6 +232,7 @@ class KlinikController extends ChangeNotifier {
     _riwayat = [...db.riwayat];
     _notifikasi = [...db.notifikasi];
     _obatResep = [...db.obatResep];
+    _ulasan = [...db.ulasan];
     _lastSignature = _computeSignature(db);
     _lastUpdated = DateTime.now();
     if (_currentUser != null) {
@@ -255,6 +260,7 @@ class KlinikController extends ChangeNotifier {
         riwayat: _riwayat,
         notifikasi: _notifikasi,
         obatResep: _obatResep,
+        ulasan: _ulasan,
       );
       await _repo.saveAll(snapshot);
       _lastSignature = _computeSignature(snapshot);
@@ -514,6 +520,67 @@ class KlinikController extends ChangeNotifier {
     final list = _obatResep.where((o) => resIds.contains(o.reservasiId)).toList();
     list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
+  }
+
+  Ulasan? ulasanForReservasi(String reservasiId) {
+    for (final u in _ulasan) {
+      if (u.reservasiId == reservasiId) return u;
+    }
+    return null;
+  }
+
+  List<Ulasan> ulasanForDokter(String dokterId) {
+    final list = _ulasan.where((u) => u.dokterId == dokterId).toList();
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  double avgRatingForDokter(String dokterId) {
+    final list = ulasanForDokter(dokterId);
+    if (list.isEmpty) return 0;
+    return list.fold<int>(0, (s, u) => s + u.rating) / list.length;
+  }
+
+  double get avgRatingKlinik {
+    if (_ulasan.isEmpty) return 0;
+    return _ulasan.fold<int>(0, (s, u) => s + u.rating) / _ulasan.length;
+  }
+
+  Future<SimpleResult> submitUlasan({
+    required Reservasi reservasi,
+    required int rating,
+    required String komentar,
+  }) async {
+    final doc = dokterForReservasi(reservasi);
+    if (doc == null) {
+      return const SimpleResult.fail('Data dokter tidak ditemukan.');
+    }
+    if (ulasanForReservasi(reservasi.reservasiId) != null) {
+      return const SimpleResult.fail(
+        'Anda sudah mengirimkan ulasan untuk kunjungan ini.',
+      );
+    }
+    final pasien = pasienById(reservasi.pasienId);
+    final entry = Ulasan(
+      ulasanId: SehatiFormat.generateId('ul'),
+      reservasiId: reservasi.reservasiId,
+      pasienId: reservasi.pasienId,
+      dokterId: doc.dokterId,
+      rating: rating.clamp(1, 5),
+      komentar: komentar.trim(),
+      createdAt: DateTime.now(),
+    );
+    _ulasan = [entry, ..._ulasan];
+    _pushNotif(
+      targetRole: 'admin',
+      judul: 'Ulasan baru ⭐ ${entry.rating}/5',
+      pesan:
+          '${pasien?.nama ?? 'Pasien'} menilai ${doc.nama}${entry.komentar.isNotEmpty ? ': "${entry.komentar}"' : '.'}',
+      tipe: 'ulasan',
+      refId: reservasi.reservasiId,
+    );
+    await _persist();
+    return const SimpleResult.ok('Terima kasih! Ulasan Anda telah tersimpan.');
   }
 
   List<Reservasi> filteredReservasiForPoli(

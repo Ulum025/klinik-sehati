@@ -409,9 +409,27 @@ class AdminDetailDokterScreen extends StatelessWidget {
                                           ),
                                         ),
                                         const SizedBox(height: 8),
-                                        d.aktif
-                                            ? StatusBadge.success('Praktik aktif')
-                                            : StatusBadge.warning('Nonaktif'),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            d.aktif
+                                                ? StatusBadge.success(
+                                                    'Praktik aktif')
+                                                : StatusBadge.warning(
+                                                    'Nonaktif'),
+                                            SehatiRatingChip(
+                                              rating: controller
+                                                  .avgRatingForDokter(
+                                                      d.dokterId),
+                                              count: controller
+                                                  .ulasanForDokter(d.dokterId)
+                                                  .length,
+                                            ),
+                                          ],
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -526,6 +544,27 @@ class AdminDetailDokterScreen extends StatelessWidget {
                               ),
                             );
                           }),
+                        if (controller.ulasanForDokter(d.dokterId).isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          Text(
+                            'Ulasan pasien (${controller.ulasanForDokter(d.dokterId).length})',
+                            style: SehatiTheme.sectionTitle,
+                          ),
+                          const SizedBox(height: 8),
+                          ...controller.ulasanForDokter(d.dokterId).map((u) {
+                            final p = controller.pasienById(u.pasienId);
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: SehatiUlasanCard(
+                                ulasan: u,
+                                namaPasien: p?.nama ?? 'Pasien',
+                                fotoPath: p != null
+                                    ? controller.fotoPathForPasien(p)
+                                    : null,
+                              ),
+                            );
+                          }),
+                        ],
                       ],
                     ),
                   ),

@@ -512,6 +512,84 @@ class DetailKunjunganScreen extends StatelessWidget {
                             ),
                           ],
                         ],
+                        if (r.status == AntreanStatus.selesai) ...[
+                          const SizedBox(height: 14),
+                          Builder(builder: (context) {
+                            final existingUlasan =
+                                controller.ulasanForReservasi(r.reservasiId);
+                            if (existingUlasan != null) {
+                              return SehatiUlasanCard(
+                                ulasan: existingUlasan,
+                                namaPasien: pasien?.nama ?? 'Anda',
+                                namaDokter: dokter?.nama,
+                                fotoPath: pasien != null
+                                    ? controller.fotoPathForPasien(pasien)
+                                    : null,
+                              );
+                            }
+                            return Container(
+                              decoration: sehatiCardDecoration(
+                                color: const Color(0xFFFFFBF0),
+                                borderColor: const Color(0xFFEBD7A5),
+                              ),
+                              padding: const EdgeInsets.all(15),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.star_rounded,
+                                      size: 28, color: Color(0xFFE59B1B)),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Nilai kunjungan ini',
+                                            style: SehatiTheme.bodyStrong),
+                                        Text(
+                                          'Bagikan ulasan untuk ${dokter?.nama ?? 'dokter'}.',
+                                          style: SehatiTheme.caption
+                                              .copyWith(fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 40),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12),
+                                    ),
+                                    onPressed: () async {
+                                      final draft =
+                                          await showSehatiUlasanDialog(
+                                        context,
+                                        namaDokter: dokter?.nama ?? 'Dokter',
+                                        namaPoli:
+                                            poli?.nama ?? 'Klinik Sehati',
+                                      );
+                                      if (draft == null || !context.mounted) {
+                                        return;
+                                      }
+                                      final save =
+                                          await controller.submitUlasan(
+                                        reservasi: r,
+                                        rating: draft.rating,
+                                        komentar: draft.komentar,
+                                      );
+                                      if (!context.mounted) return;
+                                      showSehatiSnackBar(
+                                        context,
+                                        save.message,
+                                        isError: !save.isOk,
+                                      );
+                                    },
+                                    child: const Text('Ulas'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
                         if (history.isNotEmpty) ...[
                           const SizedBox(height: 16),
                           Text('Riwayat perubahan status',

@@ -47,5 +47,14 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Materi kuliah / pedoman lokal (tidak ikut di-push agar repo ringan)
+# Materi kuliah / pedoman lokal & file pribadi (tidak ikut di-push)
 /Data/
+/PANDUAN_DEMO.txt
+.metadata
+.env
+.env.*
+*.jks
+*.keystore
+key.properties
+android/key.properties
+
