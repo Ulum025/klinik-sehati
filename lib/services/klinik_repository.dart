@@ -510,6 +510,30 @@ class LocalKlinikRepository implements KlinikRepository {
       ),
     ];
 
+    final notifikasi = [
+      AppNotifikasi(
+        notifId: 'notif-admin-1',
+        targetRole: 'admin',
+        judul: 'Reservasi baru U-001',
+        pesan: 'Subiartini mendaftar ke Poli Umum bersama dr. Maya Lestari.',
+        tipe: 'reservasi',
+        refId: 'r-1',
+        isRead: false,
+        createdAt: today.add(const Duration(hours: 6, minutes: 30)),
+      ),
+      AppNotifikasi(
+        notifId: 'notif-pasien-1',
+        targetRole: 'pasien',
+        targetUserId: 'u-pasien-1',
+        judul: 'Nomor antrean U-001 aktif',
+        pesan: 'Jadwal Poli Umum bersama dr. Maya Lestari pukul 08.00.',
+        tipe: 'antrean',
+        refId: 'r-1',
+        isRead: false,
+        createdAt: today.add(const Duration(hours: 6, minutes: 31)),
+      ),
+    ];
+
     return ClinicDatabaseState(
       users: users,
       pasien: pasien,
@@ -521,6 +545,7 @@ class LocalKlinikRepository implements KlinikRepository {
       percobaan: percobaan,
       pengingat: pengingat,
       riwayat: riwayat,
+      notifikasi: notifikasi,
     );
   }
 }

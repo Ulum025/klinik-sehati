@@ -19,7 +19,7 @@ class SqliteKlinikRepository implements KlinikRepository {
   });
 
   static const String _dbName = 'klinik_sehati.db';
-  static const int _dbVersion = 2;
+  static const int _dbVersion = 3;
   static const String _sessionKey = 'klinik_sehati_session_user_id_v1';
   static const String _onboardingKey = 'klinik_sehati_onboarding_done_v1';
 
@@ -62,6 +62,21 @@ class SqliteKlinikRepository implements KlinikRepository {
             try {
               await db.execute('ALTER TABLE dokter ADD COLUMN foto_path TEXT');
             } catch (_) {}
+          }
+          if (oldVersion < 3) {
+            await db.execute('''
+              CREATE TABLE IF NOT EXISTS notifikasi (
+                notif_id TEXT PRIMARY KEY,
+                target_role TEXT NOT NULL,
+                target_user_id TEXT,
+                judul TEXT NOT NULL,
+                pesan TEXT NOT NULL,
+                tipe TEXT NOT NULL DEFAULT 'reservasi',
+                ref_id TEXT,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+              )
+            ''');
           }
         },
       ),
@@ -213,6 +228,20 @@ class SqliteKlinikRepository implements KlinikRepository {
         FOREIGN KEY (reservasi_id) REFERENCES reservasi (reservasi_id) ON DELETE CASCADE
       )
     ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS notifikasi (
+        notif_id TEXT PRIMARY KEY,
+        target_role TEXT NOT NULL,
+        target_user_id TEXT,
+        judul TEXT NOT NULL,
+        pesan TEXT NOT NULL,
+        tipe TEXT NOT NULL DEFAULT 'reservasi',
+        ref_id TEXT,
+        is_read INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Map<String, Object?> _boolToInt(Map<String, dynamic> map, List<String> keys) {
@@ -276,6 +305,10 @@ class SqliteKlinikRepository implements KlinikRepository {
       await db.insert('riwayat_status', h.toJson(),
           conflictAlgorithm: ConflictAlgorithm.replace);
     }
+    for (final n in s.notifikasi) {
+      await db.insert('notifikasi', _boolToInt(n.toJson(), ['is_read']),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
   }
 
   @override
@@ -295,6 +328,8 @@ class SqliteKlinikRepository implements KlinikRepository {
     final pengingatRows = await db.query('pengingat_lokal');
     final riwayatRows =
         await db.query('riwayat_status', orderBy: 'diubah_at DESC');
+    final notifRows =
+        await db.query('notifikasi', orderBy: 'created_at DESC');
 
     final state = ClinicDatabaseState(
       users: usersRows
@@ -327,6 +362,9 @@ class SqliteKlinikRepository implements KlinikRepository {
       riwayat: riwayatRows
           .map((e) => RiwayatStatus.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+      notifikasi: notifRows
+          .map((e) => AppNotifikasi.fromJson(_intToBool(e, ['is_read'])))
+          .toList(),
     );
     return state;
   }
@@ -338,6 +376,7 @@ class SqliteKlinikRepository implements KlinikRepository {
     final db = await _openDb();
     await db.transaction((txn) async {
       // Hapus anak -> induk sementara foreign_keys tetap terjaga.
+      await txn.delete('notifikasi');
       await txn.delete('riwayat_status');
       await txn.delete('pengingat_lokal');
       await txn.delete('percobaan_pembayaran');

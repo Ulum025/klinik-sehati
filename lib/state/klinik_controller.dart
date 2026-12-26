@@ -33,10 +33,12 @@ class SimpleResult {
 /// Seluruh perubahan langsung disimpan ke SQLite (`klinik_sehati.db`) lalu
 /// memancarkan event ke seluruh layar Pasien maupun Admin secara real-time.
 class KlinikController extends ChangeNotifier {
-  KlinikController(this._repo);
+  KlinikController(this._repo, {this.enableAutoSync = false});
 
   final KlinikRepository _repo;
+  final bool enableAutoSync;
   StreamSubscription<ClinicDatabaseState>? _dbSub;
+  Timer? _syncTimer;
 
   bool _loading = true;
   bool _busy = false;
@@ -56,6 +58,7 @@ class KlinikController extends ChangeNotifier {
   List<PercobaanPembayaran> _percobaan = [];
   List<PengingatLokal> _pengingat = [];
   List<RiwayatStatus> _riwayat = [];
+  List<AppNotifikasi> _notifikasi = [];
 
   final StreamController<DateTime> _changesCtrl =
       StreamController<DateTime>.broadcast();
@@ -87,6 +90,24 @@ class KlinikController extends ChangeNotifier {
   List<PercobaanPembayaran> get percobaanList => List.unmodifiable(_percobaan);
   List<PengingatLokal> get pengingatList => List.unmodifiable(_pengingat);
   List<RiwayatStatus> get riwayatList => List.unmodifiable(_riwayat);
+  List<AppNotifikasi> get allNotifikasi => List.unmodifiable(_notifikasi);
+
+  List<AppNotifikasi> get myNotifikasi {
+    final user = _currentUser;
+    if (user == null) return const [];
+    final list = _notifikasi.where((n) {
+      if (user.role == UserRole.admin) {
+        return n.targetRole == 'admin';
+      }
+      return n.targetRole == 'pasien' &&
+          (n.targetUserId == null || n.targetUserId == user.userId);
+    }).toList();
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  int get unreadNotifikasiCount =>
+      myNotifikasi.where((n) => !n.isRead).length;
 
   Future<void> init() async {
     _loading = true;
@@ -109,6 +130,14 @@ class KlinikController extends ChangeNotifier {
       if (sessionId != null) {
         final found = _users.where((u) => u.userId == sessionId).toList();
         _currentUser = found.isNotEmpty ? found.first : null;
+      }
+      if (enableAutoSync) {
+        _syncTimer?.cancel();
+        _syncTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+          if (!_busy && !_loading) {
+            silentSyncFromDb();
+          }
+        });
       }
     } catch (e) {
       _lastError = 'Gagal memuat data klinik. Silakan coba lagi.';
@@ -136,6 +165,27 @@ class KlinikController extends ChangeNotifier {
     }
   }
 
+  /// Sinkronisasi senyap agar perubahan dari tab/perangkat lain (Pasien ↔ Admin)
+  /// langsung memperbarui data & badge notifikasi tanpa mengganggu layar.
+  Future<void> silentSyncFromDb() async {
+    try {
+      final fresh = await _repo.loadAll();
+      final changed = fresh.notifikasi.length != _notifikasi.length ||
+          fresh.notifikasi.where((n) => !n.isRead).length !=
+              _notifikasi.where((n) => !n.isRead).length ||
+          fresh.reservasi.length != _reservasi.length ||
+          fresh.tagihan.length != _tagihan.length ||
+          fresh.percobaan.length != _percobaan.length;
+      if (changed) {
+        _applySnapshotSync(fresh);
+        notifyListeners();
+        if (!_changesCtrl.isClosed) _changesCtrl.add(_lastUpdated);
+      }
+    } catch (_) {
+      // Abaikan error transient saat sinkronisasi latar belakang.
+    }
+  }
+
   Future<void> _applySnapshot(ClinicDatabaseState db) async {
     _applySnapshotSync(db);
   }
@@ -151,6 +201,7 @@ class KlinikController extends ChangeNotifier {
     _percobaan = [...db.percobaan];
     _pengingat = [...db.pengingat];
     _riwayat = [...db.riwayat];
+    _notifikasi = [...db.notifikasi];
     _lastUpdated = DateTime.now();
     if (_currentUser != null) {
       final refreshed =
@@ -175,6 +226,7 @@ class KlinikController extends ChangeNotifier {
         percobaan: _percobaan,
         pengingat: _pengingat,
         riwayat: _riwayat,
+        notifikasi: _notifikasi,
       );
       await _repo.saveAll(snapshot);
       if (_repo is SqliteKlinikRepository) {
@@ -224,9 +276,67 @@ class KlinikController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
     _dbSub?.cancel();
     _changesCtrl.close();
     super.dispose();
+  }
+
+  void _pushNotif({
+    required String targetRole,
+    String? targetUserId,
+    required String judul,
+    required String pesan,
+    required String tipe,
+    String? refId,
+  }) {
+    final entry = AppNotifikasi(
+      notifId: SehatiFormat.generateId('notif'),
+      targetRole: targetRole,
+      targetUserId: targetUserId,
+      judul: judul,
+      pesan: pesan,
+      tipe: tipe,
+      refId: refId,
+      isRead: false,
+      createdAt: DateTime.now(),
+    );
+    _notifikasi = [entry, ..._notifikasi];
+  }
+
+  Future<void> markNotifikasiRead(String notifId) async {
+    var changed = false;
+    _notifikasi = _notifikasi.map((n) {
+      if (n.notifId == notifId && !n.isRead) {
+        changed = true;
+        return n.copyWith(isRead: true);
+      }
+      return n;
+    }).toList();
+    if (changed) await _persist();
+  }
+
+  Future<void> markAllNotifikasiRead() async {
+    final user = _currentUser;
+    if (user == null) return;
+    var changed = false;
+    _notifikasi = _notifikasi.map((n) {
+      final mine = user.role == UserRole.admin
+          ? n.targetRole == 'admin'
+          : (n.targetRole == 'pasien' &&
+              (n.targetUserId == null || n.targetUserId == user.userId));
+      if (mine && !n.isRead) {
+        changed = true;
+        return n.copyWith(isRead: true);
+      }
+      return n;
+    }).toList();
+    if (changed) await _persist();
+  }
+
+  String? _userIdForPasienId(String pasienId) {
+    final p = pasienById(pasienId);
+    return p?.userId;
   }
 
   // ---------------------------------------------------------------------------
@@ -503,6 +613,13 @@ class KlinikController extends ChangeNotifier {
 
     _users = [..._users, newUser];
     _pasien = [..._pasien, newPasien];
+    _pushNotif(
+      targetRole: 'admin',
+      judul: 'Pasien baru terdaftar',
+      pesan: '${nama.trim()} ($nomorRm) baru saja membuat akun pasien.',
+      tipe: 'profil',
+      refId: newPasien.pasienId,
+    );
     _currentUser = newUser;
     await _repo.saveSessionUserId(userId);
     await _persist();
@@ -574,6 +691,13 @@ class KlinikController extends ChangeNotifier {
                 )
               : p)
           .toList();
+      _pushNotif(
+        targetRole: 'admin',
+        judul: 'Data pasien diperbarui',
+        pesan: '${nama.trim()} memperbarui profil pribadinya.',
+        tipe: 'profil',
+        refId: currentPasienProfile?.pasienId,
+      );
     }
     await _persist();
     return const SimpleResult.ok('Perubahan profil berhasil disimpan.');
@@ -629,6 +753,13 @@ class KlinikController extends ChangeNotifier {
     _users =
         _users.map((u) => u.userId == user.userId ? updatedUser : u).toList();
     _currentUser = updatedUser;
+    _pushNotif(
+      targetRole: 'admin',
+      judul: 'Data pasien baru dilengkapi',
+      pesan: '${nama.trim()} melengkapi data rekam medis untuk reservasi.',
+      tipe: 'profil',
+      refId: currentPasienProfile?.pasienId,
+    );
     await _persist();
     return const SimpleResult.ok('Data pasien disimpan.');
   }
@@ -807,6 +938,24 @@ class KlinikController extends ChangeNotifier {
       ),
       ..._riwayat,
     ];
+    final docName = dokterForReservasi(res)?.nama ?? 'Dokter';
+    final poliName = poli?.nama ?? 'Klinik Sehati';
+    _pushNotif(
+      targetRole: 'admin',
+      judul: 'Reservasi baru $nomorAntrean',
+      pesan:
+          '${pasien.nama} memesan $poliName ($docName) jam $jam · ${penjamin.shortLabel}.',
+      tipe: 'reservasi',
+      refId: res.reservasiId,
+    );
+    _pushNotif(
+      targetRole: 'pasien',
+      targetUserId: pasien.userId,
+      judul: 'Reservasi $nomorAntrean berhasil',
+      pesan: 'Jadwal Anda di $poliName ($docName) pukul $jam telah tercatat.',
+      tipe: 'antrean',
+      refId: res.reservasiId,
+    );
     await _persist();
 
     await setPengingat(
@@ -873,6 +1022,23 @@ class KlinikController extends ChangeNotifier {
       );
       _tagihan = [newTagihan, ..._tagihan];
     }
+
+    final targetPasienUid = _userIdForPasienId(baru.pasienId);
+    final poliName = poliForReservasi(baru)?.nama ?? 'Poli';
+    _pushNotif(
+      targetRole: 'pasien',
+      targetUserId: targetPasienUid,
+      judul: nextStatus == AntreanStatus.dipanggil
+          ? 'Giliran ${baru.nomorAntrean} dipanggil'
+          : 'Pemeriksaan ${baru.nomorAntrean} selesai',
+      pesan: nextStatus == AntreanStatus.dipanggil
+          ? 'Silakan menuju ruang periksa $poliName sekarang.'
+          : baru.penjamin == PenjaminType.bpjs
+              ? 'Kunjungan BPJS selesai. Silakan menuju farmasi bila ada resep.'
+              : 'Tagihan Anda telah terbit. Silakan selesaikan pembayaran via QRIS atau tunai.',
+      tipe: 'antrean',
+      refId: baru.reservasiId,
+    );
 
     await _persist();
     return SimpleResult.ok(
@@ -977,9 +1143,22 @@ class KlinikController extends ChangeNotifier {
             ? t.copyWith(statusBayar: StatusBayar.menungguVerifikasi)
             : t)
         .toList();
+    final resMatch =
+        _reservasi.where((r) => r.reservasiId == tagihan.reservasiId).toList();
+    final namaPasien = resMatch.isNotEmpty
+        ? (pasienById(resMatch.first.pasienId)?.nama ?? 'Pasien')
+        : 'Pasien';
+    _pushNotif(
+      targetRole: 'admin',
+      judul: 'Bukti QRIS baru masuk',
+      pesan:
+          '$namaPasien mengirim bukti ${tagihan.nomorTagihan} (${SehatiFormat.rupiah(tagihan.total)}).',
+      tipe: 'qris',
+      refId: tagihan.tagihanId,
+    );
     await _persist();
     return const SimpleResult.ok(
-      'Bukti QRIS dikirim. Status: Menunggu verifikasi admin.',
+      'Bukti QRIS berhasil dikirim dan menunggu verifikasi admin.',
     );
   }
 
@@ -998,6 +1177,19 @@ class KlinikController extends ChangeNotifier {
             ? t.copyWith(statusBayar: StatusBayar.menungguPembayaran)
             : t)
         .toList();
+    final resMatch =
+        _reservasi.where((r) => r.reservasiId == tagihan.reservasiId).toList();
+    final namaPasien = resMatch.isNotEmpty
+        ? (pasienById(resMatch.first.pasienId)?.nama ?? 'Pasien')
+        : 'Pasien';
+    _pushNotif(
+      targetRole: 'admin',
+      judul: 'Pembayaran tunai dipilih',
+      pesan:
+          '$namaPasien memilih bayar tunai untuk ${tagihan.nomorTagihan} (${SehatiFormat.rupiah(tagihan.total)}).',
+      tipe: 'tunai',
+      refId: tagihan.tagihanId,
+    );
     await _persist();
     return const SimpleResult.ok(
       'Silakan sebutkan nomor tagihan di loket pembayaran.',
@@ -1024,10 +1216,25 @@ class KlinikController extends ChangeNotifier {
             ? t.copyWith(statusBayar: StatusBayar.lunas)
             : t)
         .toList();
+    final tFound = _tagihan.where((t) => t.tagihanId == tagihanId).toList();
+    if (tFound.isNotEmpty) {
+      final rFound = _reservasi
+          .where((r) => r.reservasiId == tFound.first.reservasiId)
+          .toList();
+      if (rFound.isNotEmpty) {
+        _pushNotif(
+          targetRole: 'pasien',
+          targetUserId: _userIdForPasienId(rFound.first.pasienId),
+          judul: 'Pembayaran QRIS lunas',
+          pesan:
+              'Tagihan ${tFound.first.nomorTagihan} (${SehatiFormat.rupiah(tFound.first.total)}) telah terverifikasi lunas.',
+          tipe: 'pembayaran',
+          refId: rFound.first.reservasiId,
+        );
+      }
+    }
     await _persist();
-    return const SimpleResult.ok(
-      'Pembayaran QRIS terverifikasi Lunas. Status antrean tidak berubah.',
-    );
+    return const SimpleResult.ok('Pembayaran QRIS terverifikasi lunas.');
   }
 
   Future<SimpleResult> rejectQris({
@@ -1054,6 +1261,23 @@ class KlinikController extends ChangeNotifier {
             ? t.copyWith(statusBayar: StatusBayar.ditolak)
             : t)
         .toList();
+    final tFound = _tagihan.where((t) => t.tagihanId == tagihanId).toList();
+    if (tFound.isNotEmpty) {
+      final rFound = _reservasi
+          .where((r) => r.reservasiId == tFound.first.reservasiId)
+          .toList();
+      if (rFound.isNotEmpty) {
+        _pushNotif(
+          targetRole: 'pasien',
+          targetUserId: _userIdForPasienId(rFound.first.pasienId),
+          judul: 'Bukti QRIS perlu diperbaiki',
+          pesan:
+              '${tFound.first.nomorTagihan} ditolak: ${alasan.trim()}. Silakan unggah ulang bukti.',
+          tipe: 'qris',
+          refId: rFound.first.reservasiId,
+        );
+      }
+    }
     await _persist();
     return const SimpleResult.ok(
       'Bukti ditolak dan alasan penolakan dikirim ke pasien.',
@@ -1080,10 +1304,25 @@ class KlinikController extends ChangeNotifier {
             ? t.copyWith(statusBayar: StatusBayar.lunas)
             : t)
         .toList();
+    final tFound = _tagihan.where((t) => t.tagihanId == tagihanId).toList();
+    if (tFound.isNotEmpty) {
+      final rFound = _reservasi
+          .where((r) => r.reservasiId == tFound.first.reservasiId)
+          .toList();
+      if (rFound.isNotEmpty) {
+        _pushNotif(
+          targetRole: 'pasien',
+          targetUserId: _userIdForPasienId(rFound.first.pasienId),
+          judul: 'Pembayaran tunai diterima',
+          pesan:
+              'Tagihan ${tFound.first.nomorTagihan} telah dicatat lunas di loket klinik.',
+          tipe: 'pembayaran',
+          refId: rFound.first.reservasiId,
+        );
+      }
+    }
     await _persist();
-    return const SimpleResult.ok(
-      'Penerimaan tunai dicatat Lunas. Status antrean tidak berubah.',
-    );
+    return const SimpleResult.ok('Penerimaan tunai berhasil dicatat lunas.');
   }
 
   // ---------------------------------------------------------------------------
@@ -1098,6 +1337,19 @@ class KlinikController extends ChangeNotifier {
         .map((r) =>
             r.reservasiId == reservasiId ? r.copyWith(statusObat: statusObat) : r)
         .toList();
+    final rFound =
+        _reservasi.where((r) => r.reservasiId == reservasiId).toList();
+    if (rFound.isNotEmpty) {
+      _pushNotif(
+        targetRole: 'pasien',
+        targetUserId: _userIdForPasienId(rFound.first.pasienId),
+        judul: 'Status obat diperbarui',
+        pesan:
+            'Resep untuk ${rFound.first.nomorAntrean}: ${statusObat.label}.',
+        tipe: 'obat',
+        refId: reservasiId,
+      );
+    }
     await _persist();
     return SimpleResult.ok('Status obat: ${statusObat.label}.');
   }
@@ -1112,6 +1364,19 @@ class KlinikController extends ChangeNotifier {
               )
             : r)
         .toList();
+    final rFound =
+        _reservasi.where((r) => r.reservasiId == reservasiId).toList();
+    if (rFound.isNotEmpty) {
+      _pushNotif(
+        targetRole: 'pasien',
+        targetUserId: _userIdForPasienId(rFound.first.pasienId),
+        judul: 'Kunjungan selesai',
+        pesan:
+            'Obat untuk ${rFound.first.nomorAntrean} telah diserahkan. Semoga lekas sehat.',
+        tipe: 'tutup',
+        refId: reservasiId,
+      );
+    }
     await _persist();
     return const SimpleResult.ok(
       'Kunjungan berhasil ditutup. Obat sudah diserahkan.',

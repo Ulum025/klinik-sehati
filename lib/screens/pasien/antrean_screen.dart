@@ -6,6 +6,7 @@ import '../../services/formatters.dart';
 import '../../state/klinik_controller.dart';
 import '../../widgets/sehati_widgets.dart';
 import 'pembayaran_screen.dart';
+import 'riwayat_screen.dart';
 
 /// P20 (Terdaftar) · P26 (Dipanggil) · P27 (Selesai) persis Figma (`Pasien / 20 / Antrean pasien`).
 class AntreanScreen extends StatelessWidget {
@@ -125,7 +126,6 @@ class _AntreanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Pill status penuh lebar persis Figma
           Container(
             height: 46,
             alignment: Alignment.center,
@@ -139,8 +139,6 @@ class _AntreanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-
-          // Kartu nomor antrean hijau daun solid persis Figma
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
             decoration: BoxDecoration(
@@ -185,8 +183,6 @@ class _AntreanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-
-          // Kartu keterangan menunggu panggilan persis Figma
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -224,7 +220,6 @@ class _AntreanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-
           Text(
             'Perkiraan dipanggil: ${res.jam} · Penjamin ${res.penjamin.label}',
             textAlign: TextAlign.center,
@@ -234,7 +229,6 @@ class _AntreanCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-
           FilledButton(
             onPressed: () async {
               await controller.refreshFromDb();
@@ -256,8 +250,10 @@ class _AntreanCard extends StatelessWidget {
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) =>
-                          PengingatKunjunganScreen(controller: controller),
+                      builder: (_) => PengingatKunjunganScreen(
+                        controller: controller,
+                        initialTab: 1,
+                      ),
                     ),
                   ),
                   icon: Icon(
@@ -318,11 +314,18 @@ class _AntreanCard extends StatelessWidget {
   }
 }
 
-/// P33 · Pengingat kunjungan (F6 — notifikasi lokal terjadwal di perangkat).
+/// Layar Notifikasi & Pengingat Pasien (rapi, seragam Figma):
+/// Tab 0: Pembaruan realtime (dengan titik merah belum dibaca & tandai dibaca)
+/// Tab 1: Pengingat jadwal kunjungan di perangkat
 class PengingatKunjunganScreen extends StatefulWidget {
-  const PengingatKunjunganScreen({super.key, required this.controller});
+  const PengingatKunjunganScreen({
+    super.key,
+    required this.controller,
+    this.initialTab = 0,
+  });
 
   final KlinikController controller;
+  final int initialTab;
 
   @override
   State<PengingatKunjunganScreen> createState() =>
@@ -330,156 +333,162 @@ class PengingatKunjunganScreen extends StatefulWidget {
 }
 
 class _PengingatKunjunganScreenState extends State<PengingatKunjunganScreen> {
+  late int _tab = widget.initialTab;
   int _minutesBefore = 15;
+
+  String _relativeTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inSeconds < 60) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+    return SehatiFormat.dateShort(dt);
+  }
+
+  (IconData, Color, Color) _styleForType(String tipe) => switch (tipe) {
+        'pembayaran' => (
+            Icons.verified_rounded,
+            SehatiColors.successFg,
+            SehatiColors.successBg,
+          ),
+        'qris' => (
+            Icons.qr_code_2_rounded,
+            SehatiColors.warningFg,
+            SehatiColors.warningBg,
+          ),
+        'obat' => (
+            Icons.local_pharmacy_outlined,
+            SehatiColors.infoFg,
+            SehatiColors.infoBg,
+          ),
+        'tutup' => (
+            Icons.check_circle_outline_rounded,
+            SehatiColors.successFg,
+            SehatiColors.successBg,
+          ),
+        _ => (
+            Icons.confirmation_number_outlined,
+            SehatiColors.leafGreen,
+            SehatiColors.softMint,
+          ),
+      };
+
+  Future<void> _openNotif(AppNotifikasi n) async {
+    await widget.controller.markNotifikasiRead(n.notifId);
+    if (!mounted) return;
+    if (n.refId != null &&
+        (n.tipe == 'pembayaran' || n.tipe == 'qris' || n.tipe == 'tunai')) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DetailTagihanScreen(
+            controller: widget.controller,
+            reservasiId: n.refId!,
+          ),
+        ),
+      );
+    } else if (n.refId != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DetailKunjunganScreen(
+            controller: widget.controller,
+            reservasiId: n.refId!,
+            onBuatReservasiLagi: () => Navigator.pop(context),
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        final notifs = widget.controller.myNotifikasi;
+        final unread = widget.controller.unreadNotifikasiCount;
         final myList = widget.controller.myReservasi;
+
         return Scaffold(
           backgroundColor: SehatiColors.ivory,
           body: Column(
             children: [
-              SehatiAppHeader(onBack: () => Navigator.pop(context)),
+              SehatiAppHeader(
+                onBack: () => Navigator.pop(context),
+                trailingActionLabel: unread > 0 ? 'Tandai dibaca' : null,
+                onTrailingAction: unread > 0
+                    ? () async {
+                        await widget.controller.markAllNotifikasiRead();
+                        if (!context.mounted) return;
+                        showSehatiSnackBar(
+                          context,
+                          'Semua notifikasi ditandai sudah dibaca.',
+                        );
+                      }
+                    : null,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Notifikasi',
+                              style: SehatiTheme.pageTitle),
+                        ),
+                        if (unread > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFDECEC),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '$unread belum dibaca',
+                              style: SehatiTheme.caption.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFFD93025),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _NotifTabPill(
+                            label: unread > 0
+                                ? 'Pembaruan ($unread)'
+                                : 'Pembaruan',
+                            selected: _tab == 0,
+                            onTap: () => setState(() => _tab = 0),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _NotifTabPill(
+                            label: 'Pengingat jadwal',
+                            selected: _tab == 1,
+                            onTap: () => setState(() => _tab = 1),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   child: ResponsiveBody(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('Pengingat kunjungan',
-                            style: SehatiTheme.pageTitle),
-                        Text('Atur pengingat jadwal lokal di perangkat Anda.',
-                            style: SehatiTheme.caption),
-                        const SizedBox(height: 14),
-                        const InfoBanner(
-                          icon: Icons.notifications_none_rounded,
-                          text:
-                              'Aktifkan pengingat agar Anda menerima pemberitahuan sebelum jadwal kunjungan tiba.',
-                        ),
-                        const SizedBox(height: 16),
-                        Text('Waktu pengingat sebelum jadwal',
-                            style: SehatiTheme.label),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [15, 30, 60].map((m) {
-                            final selected = _minutesBefore == m;
-                            return ChoiceChip(
-                              selected: selected,
-                              selectedColor: SehatiColors.leafGreen,
-                              backgroundColor: SehatiColors.warmWhite,
-                              labelStyle: SehatiTheme.label.copyWith(
-                                fontSize: 13,
-                                color: selected
-                                    ? SehatiColors.warmWhite
-                                    : SehatiColors.leafGreen,
-                              ),
-                              side: const BorderSide(
-                                  color: SehatiColors.sageBorder),
-                              label: Text('$m menit sebelumnya'),
-                              onSelected: (_) =>
-                                  setState(() => _minutesBefore = m),
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 16),
-                        if (myList.isEmpty)
-                          const EmptyStateView(
-                            icon: Icons.notifications_off_outlined,
-                            title: 'Belum ada reservasi',
-                            message:
-                                'Buat reservasi terlebih dahulu untuk menjadwalkan pengingat lokal.',
-                          )
-                        else
-                          ...myList.map((r) {
-                            final poli = widget.controller.poliForReservasi(r);
-                            final rem = widget.controller
-                                .pengingatForReservasi(r.reservasiId);
-                            final aktif = rem?.aktif ?? false;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  '${r.nomorAntrean} · ${poli?.nama ?? '-'}',
-                                                  style: SehatiTheme.bodyStrong,
-                                                ),
-                                                Text(
-                                                  '${SehatiFormat.dateShort(r.tanggal)} · ${r.jam}',
-                                                  style: SehatiTheme.caption,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Switch(
-                                            value: aktif,
-                                            activeTrackColor:
-                                                SehatiColors.leafGreen,
-                                            onChanged: (val) async {
-                                              final msg = await widget
-                                                  .controller
-                                                  .setPengingat(
-                                                reservasi: r,
-                                                minutesBefore: _minutesBefore,
-                                                aktif: val,
-                                              );
-                                              if (!context.mounted) return;
-                                              showSehatiSnackBar(context, msg);
-                                            },
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        rem != null && rem.aktif
-                                            ? 'Dijadwalkan: ${SehatiFormat.dateTimeShort(rem.waktuPengingat)}'
-                                            : 'Pengingat nonaktif.',
-                                        style: SehatiTheme.caption
-                                            .copyWith(fontSize: 12.5),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      OutlinedButton.icon(
-                                        style: OutlinedButton.styleFrom(
-                                          minimumSize:
-                                              const Size.fromHeight(44),
-                                        ),
-                                        onPressed: () async {
-                                          final msg = await widget.controller
-                                              .testPengingatNow(r);
-                                          if (!context.mounted) return;
-                                          showSehatiSnackBar(context, msg);
-                                        },
-                                        icon: const Icon(
-                                            Icons.notifications_active_outlined,
-                                            size: 18,
-                                            color: SehatiColors.leafGreen),
-                                        label: const Text(
-                                            'Uji notifikasi sekarang'),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }),
-                      ],
-                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                    child: _tab == 0
+                        ? _buildUpdatesTab(notifs)
+                        : _buildRemindersTab(myList),
                   ),
                 ),
               ),
@@ -487,6 +496,294 @@ class _PengingatKunjunganScreenState extends State<PengingatKunjunganScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildUpdatesTab(List<AppNotifikasi> notifs) {
+    if (notifs.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 32),
+        child: EmptyStateView(
+          icon: Icons.notifications_none_rounded,
+          title: 'Belum ada pembaruan',
+          message:
+              'Informasi antrean, pembayaran, dan obat Anda akan tampil di sini.',
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: notifs.map((n) {
+        final (icon, fg, bg) = _styleForType(n.tipe);
+        final isUnread = !n.isRead;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: isUnread ? const Color(0xFFFFF4F2) : SehatiColors.warmWhite,
+            borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+              onTap: () => _openNotif(n),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(SehatiTheme.radiusCard),
+                  border: Border.all(
+                    color: isUnread
+                        ? const Color(0xFFE9968B)
+                        : SehatiColors.sageBorder,
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, color: fg, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  n.judul,
+                                  style: SehatiTheme.bodyStrong.copyWith(
+                                    fontSize: 14.5,
+                                    color: SehatiColors.forestInk,
+                                  ),
+                                ),
+                              ),
+                              if (isUnread) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFD93025),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            n.pesan,
+                            style: SehatiTheme.body.copyWith(
+                              fontSize: 13.5,
+                              height: 1.4,
+                              color: SehatiColors.slateGreen,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _relativeTime(n.createdAt),
+                            style: SehatiTheme.caption.copyWith(
+                              fontSize: 11.5,
+                              color: isUnread
+                                  ? const Color(0xFFD93025)
+                                  : SehatiColors.slateGreen,
+                              fontWeight: isUnread
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildRemindersTab(List<Reservasi> myList) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Waktu pengingat sebelum jadwal',
+                    style: SehatiTheme.label),
+                const SizedBox(height: 10),
+                Row(
+                  children: [15, 30, 60].map((m) {
+                    final selected = _minutesBefore == m;
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: m == 60 ? 0 : 8),
+                        child: _NotifTabPill(
+                          label: '$m mnt',
+                          selected: selected,
+                          onTap: () => setState(() => _minutesBefore = m),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (myList.isEmpty)
+          const EmptyStateView(
+            icon: Icons.notifications_off_outlined,
+            title: 'Belum ada jadwal',
+            message: 'Buat reservasi terlebih dahulu untuk mengaktifkan pengingat.',
+          )
+        else
+          ...myList.map((r) {
+            final poli = widget.controller.poliForReservasi(r);
+            final rem =
+                widget.controller.pengingatForReservasi(r.reservasiId);
+            final aktif = rem?.aktif ?? false;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: SehatiColors.softMint,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            alignment: Alignment.center,
+                            child: SehatiPoliIcon(
+                              kodeAntrian: poli?.kodeAntrian ?? 'U',
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${r.nomorAntrean} · ${poli?.nama ?? '-'}',
+                                  style: SehatiTheme.bodyStrong,
+                                ),
+                                Text(
+                                  '${SehatiFormat.dateShort(r.tanggal)} · ${r.jam}',
+                                  style: SehatiTheme.caption,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: aktif,
+                            activeTrackColor: SehatiColors.leafGreen,
+                            onChanged: (val) async {
+                              final msg = await widget.controller.setPengingat(
+                                reservasi: r,
+                                minutesBefore: _minutesBefore,
+                                aktif: val,
+                              );
+                              if (!mounted) return;
+                              showSehatiSnackBar(context, msg);
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        rem != null && rem.aktif
+                            ? 'Aktif · ${SehatiFormat.dateTimeShort(rem.waktuPengingat)}'
+                            : 'Pengingat nonaktif.',
+                        style: SehatiTheme.caption.copyWith(fontSize: 12.5),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44),
+                        ),
+                        onPressed: () async {
+                          final msg =
+                              await widget.controller.testPengingatNow(r);
+                          if (!mounted) return;
+                          showSehatiSnackBar(context, msg);
+                        },
+                        icon: const Icon(Icons.notifications_active_outlined,
+                            size: 18, color: SehatiColors.leafGreen),
+                        label: const Text('Kirim tes pengingat'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+}
+
+class _NotifTabPill extends StatelessWidget {
+  const _NotifTabPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? SehatiColors.leafGreen : SehatiColors.warmWhite,
+      borderRadius: BorderRadius.circular(SehatiTheme.radiusControl),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(SehatiTheme.radiusControl),
+        onTap: onTap,
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(SehatiTheme.radiusControl),
+            border: selected
+                ? null
+                : Border.all(color: SehatiColors.sageBorder, width: 1),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: SehatiTheme.label.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: selected ? SehatiColors.warmWhite : SehatiColors.leafGreen,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

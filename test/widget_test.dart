@@ -59,6 +59,27 @@ void main() {
       samplePhoto,
     );
 
+    // Pastikan notifikasi realtime & mark-read tersimpan permanen di SQLite v3
+    final beforeUnread = ctrl.allNotifikasi
+        .where((n) => n.targetRole == 'admin' && !n.isRead)
+        .length;
+    expect(beforeUnread, greaterThan(0));
+    await ctrl.login(
+      email: 'admin@klinikku.id',
+      password: 'admin1234',
+      expectedRole: UserRole.admin,
+    );
+    expect(ctrl.unreadNotifikasiCount, beforeUnread);
+    await ctrl.markAllNotifikasiRead();
+    expect(ctrl.unreadNotifikasiCount, 0);
+    final afterReload = await repo.loadAll();
+    expect(
+      afterReload.notifikasi
+          .where((n) => n.targetRole == 'admin' && !n.isRead)
+          .length,
+      0,
+    );
+
     await sub.cancel();
     await repo.close();
   });

@@ -35,7 +35,7 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final alertCount = c.pendingVerificationCount + c.pendingCashCount;
+    final unread = c.unreadNotifikasiCount;
 
     final pages = [
       AdminHomeScreen(controller: c, onSwitchTab: _goToTab),
@@ -71,7 +71,7 @@ class _AdminShellState extends State<AdminShell> {
                 ),
               );
             },
-            hasUnread: alertCount > 0 || c.totalReservasi > 0,
+            unreadCount: unread,
             bellTooltip: 'Notifikasi admin',
             loading: c.isBusy,
           ),

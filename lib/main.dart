@@ -19,7 +19,7 @@ Future<void> main() async {
   // Penyimpanan utama: SQLite asli (10 tabel relasional sesuai ERD Figma).
   // Bekerja di Android/iOS (sqflite), Web (WASM), dan Windows/desktop (FFI).
   final repo = SqliteKlinikRepository();
-  final controller = KlinikController(repo);
+  final controller = KlinikController(repo, enableAutoSync: true);
   runApp(KlinikSehatiApp(controller: controller));
   await controller.init();
 }

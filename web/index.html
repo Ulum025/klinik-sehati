@@ -31,6 +31,18 @@
 
   <title>Klinik Sehati</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* Hilangkan ikon mata ganda bawaan Microsoft Edge / Chromium pada input kata sandi */
+    input::-ms-reveal,
+    input::-ms-clear,
+    input[type="password"]::-webkit-credentials-auto-fill-button {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+  </style>
 </head>
 <body>
   <!--

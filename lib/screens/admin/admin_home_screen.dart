@@ -655,131 +655,294 @@ class AdminNotifikasiScreen extends StatelessWidget {
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final notifs = controller.myNotifikasi;
+        final unread = controller.unreadNotifikasiCount;
         final pendingQris = controller.tagihanList
             .where((t) => t.statusBayar == StatusBayar.menungguVerifikasi)
-            .toList();
+            .length;
         final pendingCash = controller.tagihanList
             .where((t) => t.statusBayar == StatusBayar.menungguPembayaran)
-            .toList();
-        final recentRes = controller.reservasiList.take(6).toList();
+            .length;
+
+        String relativeTime(DateTime dt) {
+          final diff = DateTime.now().difference(dt);
+          if (diff.inSeconds < 60) return 'Baru saja';
+          if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';
+          if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+          return SehatiFormat.dateShort(dt);
+        }
+
+        (IconData, Color, Color) styleFor(String tipe) => switch (tipe) {
+              'qris' => (
+                  Icons.qr_code_2_rounded,
+                  SehatiColors.warningFg,
+                  SehatiColors.warningBg,
+                ),
+              'tunai' => (
+                  Icons.payments_outlined,
+                  SehatiColors.warningFg,
+                  SehatiColors.warningBg,
+                ),
+              'profil' => (
+                  Icons.person_outline_rounded,
+                  SehatiColors.infoFg,
+                  SehatiColors.infoBg,
+                ),
+              _ => (
+                  Icons.assignment_outlined,
+                  SehatiColors.leafGreen,
+                  SehatiColors.softMint,
+                ),
+            };
 
         return Scaffold(
           backgroundColor: SehatiColors.ivory,
           body: Column(
             children: [
-              SehatiAppHeader(onBack: () => Navigator.pop(context)),
+              SehatiAppHeader(
+                onBack: () => Navigator.pop(context),
+                trailingActionLabel: unread > 0 ? 'Tandai dibaca' : null,
+                onTrailingAction: unread > 0
+                    ? () async {
+                        await controller.markAllNotifikasiRead();
+                        if (!context.mounted) return;
+                        showSehatiSnackBar(
+                          context,
+                          'Semua notifikasi ditandai sudah dibaca.',
+                        );
+                      }
+                    : null,
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   child: ResponsiveBody(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('Notifikasi', style: SehatiTheme.pageTitle),
-                        const SizedBox(height: 4),
-                        Text('AKTIVITAS KLINIK', style: SehatiTheme.eyebrow),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text('Notifikasi',
+                                  style: SehatiTheme.pageTitle),
+                            ),
+                            if (unread > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFDECEC),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '$unread baru',
+                                  style: SehatiTheme.caption.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFD93025),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Pembaruan reservasi, pasien, dan pembayaran.',
+                          style: SehatiTheme.caption,
+                        ),
                         const SizedBox(height: 12),
-                        if (pendingQris.isEmpty &&
-                            pendingCash.isEmpty &&
-                            recentRes.isEmpty)
+                        if (pendingQris > 0 || pendingCash > 0) ...[
+                          Material(
+                            color: SehatiColors.warningBg,
+                            borderRadius:
+                                BorderRadius.circular(SehatiTheme.radiusCard),
+                            child: InkWell(
+                              borderRadius:
+                                  BorderRadius.circular(SehatiTheme.radiusCard),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => AdminTransaksiScreen(
+                                      controller: controller),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.priority_high_rounded,
+                                        color: SehatiColors.warningFg),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        '$pendingQris QRIS menunggu verifikasi · $pendingCash tunai menunggu konfirmasi',
+                                        style: SehatiTheme.label.copyWith(
+                                          fontSize: 13,
+                                          color: SehatiColors.warningFg,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const Icon(Icons.chevron_right_rounded,
+                                        color: SehatiColors.warningFg),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (notifs.isEmpty)
                           const EmptyStateView(
                             icon: Icons.notifications_none_rounded,
                             title: 'Belum ada notifikasi',
                             message:
-                                'Aktivitas reservasi dan pembayaran akan tampil di sini.',
-                          ),
-                        ...pendingQris.map(
-                          (t) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Card(
-                              color: SehatiColors.infoBg,
-                              child: ListTile(
-                                leading: const Icon(Icons.qr_code_2_rounded,
-                                    color: SehatiColors.infoFg),
-                                title: Text('Verifikasi bukti QRIS',
-                                    style: SehatiTheme.bodyStrong),
-                                subtitle: Text(
-                                  '${t.nomorTagihan} · ${SehatiFormat.rupiah(t.total)}',
-                                  style: SehatiTheme.caption,
-                                ),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => AdminTransaksiScreen(
-                                      controller: controller,
-                                      focusTagihanId: t.tagihanId,
+                                'Aktivitas pasien dan pembayaran akan muncul di sini secara otomatis.',
+                          )
+                        else
+                          ...notifs.map((n) {
+                            final (icon, fg, bg) = styleFor(n.tipe);
+                            final isUnread = !n.isRead;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Material(
+                                color: isUnread
+                                    ? const Color(0xFFFFF4F2)
+                                    : SehatiColors.warmWhite,
+                                borderRadius: BorderRadius.circular(
+                                    SehatiTheme.radiusCard),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                      SehatiTheme.radiusCard),
+                                  onTap: () async {
+                                    await controller
+                                        .markNotifikasiRead(n.notifId);
+                                    if (!context.mounted) return;
+                                    if (n.tipe == 'qris' || n.tipe == 'tunai') {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => AdminTransaksiScreen(
+                                            controller: controller,
+                                            focusTagihanId: n.refId,
+                                          ),
+                                        ),
+                                      );
+                                    } else if (n.tipe == 'profil') {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => AdminPasienScreen(
+                                              controller: controller),
+                                        ),
+                                      );
+                                    } else if (n.refId != null) {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              AdminDetailReservasiScreen(
+                                            controller: controller,
+                                            reservasiId: n.refId!,
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                          SehatiTheme.radiusCard),
+                                      border: Border.all(
+                                        color: isUnread
+                                            ? const Color(0xFFE9968B)
+                                            : SehatiColors.sageBorder,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: bg,
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                          ),
+                                          child:
+                                              Icon(icon, color: fg, size: 22),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      n.judul,
+                                                      style: SehatiTheme
+                                                          .bodyStrong
+                                                          .copyWith(
+                                                        fontSize: 14.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  if (isUnread) ...[
+                                                    const SizedBox(width: 6),
+                                                    Container(
+                                                      width: 9,
+                                                      height: 9,
+                                                      decoration:
+                                                          const BoxDecoration(
+                                                        color:
+                                                            Color(0xFFD93025),
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                n.pesan,
+                                                style:
+                                                    SehatiTheme.body.copyWith(
+                                                  fontSize: 13.5,
+                                                  height: 1.4,
+                                                  color:
+                                                      SehatiColors.slateGreen,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                relativeTime(n.createdAt),
+                                                style: SehatiTheme.caption
+                                                    .copyWith(
+                                                  fontSize: 11.5,
+                                                  color: isUnread
+                                                      ? const Color(0xFFD93025)
+                                                      : SehatiColors.slateGreen,
+                                                  fontWeight: isUnread
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w400,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
-                        ...pendingCash.map(
-                          (t) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Card(
-                              color: SehatiColors.warningBg,
-                              child: ListTile(
-                                leading: const Icon(Icons.payments_outlined,
-                                    color: SehatiColors.warningFg),
-                                title: Text('Menunggu pembayaran tunai',
-                                    style: SehatiTheme.bodyStrong),
-                                subtitle: Text(
-                                  '${t.nomorTagihan} · ${SehatiFormat.rupiah(t.total)}',
-                                  style: SehatiTheme.caption,
-                                ),
-                                trailing:
-                                    const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => AdminTransaksiScreen(
-                                      controller: controller,
-                                      focusTagihanId: t.tagihanId,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        ...recentRes.map((r) {
-                          final pasien = controller.pasienById(r.pasienId);
-                          final poli = controller.poliForReservasi(r);
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Card(
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: SehatiColors.softMint,
-                                  foregroundColor: SehatiColors.leafGreen,
-                                  child: Text(r.nomorAntrean.split('-').first),
-                                ),
-                                title: Text(
-                                  '${r.nomorAntrean} · ${pasien?.nama ?? '-'}',
-                                  style: SehatiTheme.bodyStrong
-                                      .copyWith(fontSize: 14),
-                                ),
-                                subtitle: Text(
-                                  '${poli?.nama ?? '-'} · ${SehatiFormat.dateCompact(r.tanggal)} · ${r.jam}',
-                                  style: SehatiTheme.caption,
-                                ),
-                                trailing: StatusBadge.antrean(r.status),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => AdminDetailReservasiScreen(
-                                      controller: controller,
-                                      reservasiId: r.reservasiId,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
+                            );
+                          }),
                       ],
                     ),
                   ),

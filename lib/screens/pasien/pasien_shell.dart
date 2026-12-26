@@ -45,9 +45,7 @@ class _PasienShellState extends State<PasienShell> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final activeReminders = c.myActiveReservasi
-        .where((r) => c.pengingatForReservasi(r.reservasiId)?.aktif == true)
-        .length;
+    final unread = c.unreadNotifikasiCount;
 
     final pages = [
       PasienHomeScreen(
@@ -89,18 +87,16 @@ class _PasienShellState extends State<PasienShell> {
         children: [
           SehatiAppHeader(
             onBack: _index == 0 ? null : () => _goToTab(0),
-            onBell: _index == 0
-                ? () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PengingatKunjunganScreen(controller: c),
-                      ),
-                    );
-                  }
-                : null,
-            hasUnread: activeReminders > 0 || c.myActiveReservasi.isNotEmpty,
-            bellTooltip: 'Pengingat kunjungan',
+            onBell: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PengingatKunjunganScreen(controller: c),
+                ),
+              );
+            },
+            unreadCount: unread,
+            bellTooltip: 'Notifikasi & pengingat',
             loading: c.isBusy,
           ),
           Expanded(

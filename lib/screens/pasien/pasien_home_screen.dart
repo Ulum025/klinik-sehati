@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../config/app_config.dart';
 import '../../config/app_theme.dart';
@@ -541,14 +540,22 @@ class TentangKlinikScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    // Ilustrasi Eksterior Klinik Sehati asli dari Figma!
+                    // Ilustrasi Eksterior Klinik Sehati berwarna
                     ClipRRect(
                       borderRadius:
                           BorderRadius.circular(SehatiTheme.radiusCard),
-                      child: Image.asset(
-                        'assets/images/klinik_eksterior.png',
-                        width: double.infinity,
-                        fit: BoxFit.contain,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(SehatiTheme.radiusCard),
+                          border: Border.all(color: SehatiColors.sageBorder),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.asset(
+                          'assets/images/klinik_eksterior_color.jpg',
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -719,12 +726,12 @@ class TentangKlinikScreen extends StatelessWidget {
                             Text('Nyaman untuk semua',
                                 style: SehatiTheme.sectionTitle),
                             const SizedBox(height: 12),
-                            Center(
-                              child: SvgPicture.asset(
-                                'assets/images/fasilitas_inklusif.svg',
-                                width: 300,
-                                height: 164,
-                                fit: BoxFit.contain,
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.asset(
+                                'assets/images/fasilitas_inklusif_color.jpg',
+                                width: double.infinity,
+                                fit: BoxFit.cover,
                               ),
                             ),
                             const SizedBox(height: 14),

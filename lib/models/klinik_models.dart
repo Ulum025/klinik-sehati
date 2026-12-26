@@ -760,6 +760,67 @@ class RiwayatStatus {
       );
 }
 
+class AppNotifikasi {
+  const AppNotifikasi({
+    required this.notifId,
+    required this.targetRole,
+    this.targetUserId,
+    required this.judul,
+    required this.pesan,
+    required this.tipe,
+    this.refId,
+    this.isRead = false,
+    required this.createdAt,
+  });
+
+  final String notifId;
+  final String targetRole; // 'admin' | 'pasien'
+  final String? targetUserId;
+  final String judul;
+  final String pesan;
+  final String tipe; // 'reservasi' | 'antrean' | 'qris' | 'tunai' | 'pembayaran' | 'obat' | 'tutup' | 'profil'
+  final String? refId;
+  final bool isRead;
+  final DateTime createdAt;
+
+  AppNotifikasi copyWith({bool? isRead}) => AppNotifikasi(
+        notifId: notifId,
+        targetRole: targetRole,
+        targetUserId: targetUserId,
+        judul: judul,
+        pesan: pesan,
+        tipe: tipe,
+        refId: refId,
+        isRead: isRead ?? this.isRead,
+        createdAt: createdAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'notif_id': notifId,
+        'target_role': targetRole,
+        'target_user_id': targetUserId,
+        'judul': judul,
+        'pesan': pesan,
+        'tipe': tipe,
+        'ref_id': refId,
+        'is_read': isRead,
+        'created_at': createdAt.toIso8601String(),
+      };
+
+  factory AppNotifikasi.fromJson(Map<String, dynamic> j) => AppNotifikasi(
+        notifId: j['notif_id'] as String,
+        targetRole: (j['target_role'] as String?) ?? 'admin',
+        targetUserId: j['target_user_id'] as String?,
+        judul: (j['judul'] as String?) ?? '',
+        pesan: (j['pesan'] as String?) ?? '',
+        tipe: (j['tipe'] as String?) ?? 'reservasi',
+        refId: j['ref_id'] as String?,
+        isRead: (j['is_read'] as bool?) ?? false,
+        createdAt: DateTime.tryParse((j['created_at'] as String?) ?? '') ??
+            DateTime.now(),
+      );
+}
+
 class ClinicDatabaseState {
   const ClinicDatabaseState({
     required this.users,
@@ -772,6 +833,7 @@ class ClinicDatabaseState {
     required this.percobaan,
     required this.pengingat,
     required this.riwayat,
+    this.notifikasi = const [],
   });
 
   final List<AppUser> users;
@@ -784,6 +846,7 @@ class ClinicDatabaseState {
   final List<PercobaanPembayaran> percobaan;
   final List<PengingatLokal> pengingat;
   final List<RiwayatStatus> riwayat;
+  final List<AppNotifikasi> notifikasi;
 
   Map<String, dynamic> toJson() => {
         'users': users.map((e) => e.toJson()).toList(),
@@ -796,6 +859,7 @@ class ClinicDatabaseState {
         'percobaan': percobaan.map((e) => e.toJson()).toList(),
         'pengingat': pengingat.map((e) => e.toJson()).toList(),
         'riwayat': riwayat.map((e) => e.toJson()).toList(),
+        'notifikasi': notifikasi.map((e) => e.toJson()).toList(),
       };
 
   factory ClinicDatabaseState.fromJson(Map<String, dynamic> j) =>
@@ -829,6 +893,9 @@ class ClinicDatabaseState {
             .toList(),
         riwayat: ((j['riwayat'] as List?) ?? const [])
             .map((e) => RiwayatStatus.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        notifikasi: ((j['notifikasi'] as List?) ?? const [])
+            .map((e) => AppNotifikasi.fromJson(e as Map<String, dynamic>))
             .toList(),
       );
 }

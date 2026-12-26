@@ -88,21 +88,25 @@ class SehatiBackButton extends StatelessWidget {
   }
 }
 
-/// Tombol lonceng notifikasi sesuai header Figma (`Pengingat` / `Notifikasi admin`).
+/// Tombol lonceng notifikasi sesuai header Figma dengan badge merah jumlah belum dibaca.
 class SehatiBellButton extends StatelessWidget {
   const SehatiBellButton({
     super.key,
     required this.onPressed,
+    this.unreadCount = 0,
     this.hasUnread = false,
     this.tooltip = 'Notifikasi',
   });
 
   final VoidCallback onPressed;
+  final int unreadCount;
   final bool hasUnread;
   final String tooltip;
 
   @override
   Widget build(BuildContext context) {
+    final showBadge = unreadCount > 0 || hasUnread;
+    final badgeText = unreadCount > 9 ? '9+' : '$unreadCount';
     return Tooltip(
       message: tooltip,
       child: SizedBox(
@@ -126,21 +130,34 @@ class SehatiBellButton extends StatelessWidget {
                 ),
               ),
             ),
-            if (hasUnread)
+            if (showBadge)
               Positioned(
-                right: 3,
-                top: 2,
+                right: -3,
+                top: -3,
                 child: Container(
-                  width: 11,
-                  height: 11,
+                  constraints:
+                      const BoxConstraints(minWidth: 19, minHeight: 19),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
                   decoration: BoxDecoration(
-                    color: SehatiColors.forestInk,
-                    shape: BoxShape.circle,
+                    color: const Color(0xFFD93025),
+                    borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                       color: SehatiColors.ivory,
-                      width: 1.5,
+                      width: 1.8,
                     ),
                   ),
+                  alignment: Alignment.center,
+                  child: unreadCount > 0
+                      ? Text(
+                          badgeText,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            height: 1.0,
+                          ),
+                        )
+                      : null,
                 ),
               ),
           ],
@@ -158,6 +175,7 @@ class SehatiAppHeader extends StatelessWidget {
     this.trailingActionLabel,
     this.onTrailingAction,
     this.onBell,
+    this.unreadCount = 0,
     this.hasUnread = false,
     this.bellTooltip = 'Notifikasi',
     this.loading = false,
@@ -167,6 +185,7 @@ class SehatiAppHeader extends StatelessWidget {
   final String? trailingActionLabel;
   final VoidCallback? onTrailingAction;
   final VoidCallback? onBell;
+  final int unreadCount;
   final bool hasUnread;
   final String bellTooltip;
   final bool loading;
@@ -222,6 +241,7 @@ class SehatiAppHeader extends StatelessWidget {
                       const SizedBox(width: 10),
                       SehatiBellButton(
                         onPressed: onBell!,
+                        unreadCount: unreadCount,
                         hasUnread: hasUnread,
                         tooltip: bellTooltip,
                       ),
